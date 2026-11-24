@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AgendaSummary } from "@/features/appointments/agenda-summary";
+import { CalendarImport } from "@/features/calendar-import/calendar-import";
+import { IS_LIVE } from "@/lib/config";
 import { AgendaToolbar } from "@/features/appointments/agenda-toolbar";
 import { AppointmentList } from "@/features/appointments/appointment-list";
 import { getAgendaData, type AgendaView } from "@/features/appointments/get-appointments-data";
@@ -39,11 +41,12 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
 
       <div className="space-y-4">
         <AgendaToolbar anchor={anchor} view={view} today={today} label={label} />
+        <CalendarImport live={IS_LIVE} />
         <AgendaSummary summary={summary} />
 
         {view === "week" ? (
           <WeekView days={days} />
-        ) : days[0]!.rows.length === 0 ? (
+        ) : days[0]!.rows.length === 0 && days[0]!.events.length === 0 ? (
           <EmptyState
             icon={CalendarX2}
             title="No hay citas este día"
@@ -52,7 +55,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
         ) : (
           <Card>
             <CardContent className="py-1">
-              <AppointmentList rows={days[0]!.rows} now={now} />
+              <AppointmentList rows={days[0]!.rows} events={days[0]!.events} now={now} />
             </CardContent>
           </Card>
         )}

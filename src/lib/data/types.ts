@@ -4,6 +4,7 @@
  */
 import type {
   Appointment,
+  CalendarEvent,
   Clinic,
   ConsultationType,
   Doctor,
@@ -61,4 +62,6 @@ export interface DataSource {
   listInvoices(): Promise<Invoice[]>;
   listIntegrations(): Promise<Integration[]>;
   getSelfInvoiceView(token: string): Promise<SelfInvoiceView | null>;
+  /** Busy time imported from other calendars (.ics), overlapping the range. */
+  listCalendarEvents(range: DateRange): Promise<CalendarEvent[]>;
 }

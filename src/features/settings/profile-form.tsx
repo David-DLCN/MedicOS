@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { CheckCircle2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { TAX_REGIME_LABEL } from "@/features/invoicing/sat-catalogs";
+import { ISSUER_TAX_REGIMES, TAX_REGIME_LABEL } from "@/features/invoicing/sat-catalogs";
 import { MX_CITY_OPTIONS } from "@/lib/catalogs/mx-locations";
 import { SPECIALTY_OPTIONS } from "@/lib/catalogs/medical-specialties";
 import type { Clinic, Doctor } from "@/lib/domain/types";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { updateProfile, type FormState } from "./actions";
 
 const inputClass =
-  "mt-1 h-10 w-full rounded-lg border bg-surface px-3 text-sm focus:border-primary focus:outline-2 focus:outline-primary/20 disabled:bg-surface-muted disabled:text-muted";
+  "mt-1 h-10 w-full rounded-lg border bg-surface px-3 text-sm focus:border-primary focus:outline-2 focus:outline-primary/20 disabled:cursor-default disabled:bg-surface-muted disabled:text-foreground";
 
 function Label({
   label,
@@ -48,6 +48,7 @@ function TextInput({
   initial,
   invalid,
   disabled,
+  className,
   ...rest
 }: {
   name: string;
@@ -62,27 +63,50 @@ function TextInput({
       value={value}
       onChange={(event) => setValue(event.target.value)}
       disabled={disabled}
-      className={cn(inputClass, invalid ? "border-danger" : "border-border")}
+      className={cn(inputClass, invalid ? "border-danger" : "border-border", className)}
       {...rest}
     />
   );
 }
 
-export function ProfileForm({
+/** A read-only value that looks like a locked field. */
+function LockedValue({ value }: { value: string }) {
+  return (
+    <p className={cn(inputClass, "flex items-center border-border bg-surface-muted")}>
+      {value || <span className="text-subtle">Sin capturar</span>}
+    </p>
+  );
+}
+
+function ProfileFields({
   doctor,
   clinic,
-  editable,
+  locked,
+  onSaved,
+  footer,
 }: {
   doctor: Doctor;
   clinic: Clinic;
-  /** False in the demo: fields are shown but cannot be saved. */
-  editable: boolean;
+  locked: boolean;
+  onSaved: () => void;
+  footer: (state: FormState, pending: boolean) => React.ReactNode;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateProfile, {});
   const errors = state.fields ?? {};
   const [title, setTitle] = useState(doctor.title === "Dra." ? "Dra." : "Dr.");
-  const [taxRegime, setTaxRegime] = useState(doctor.billing.taxRegime || "612");
-  const disabled = !editable;
+  const savedRegimeIsValid = (ISSUER_TAX_REGIMES as readonly string[]).includes(doctor.billing.taxRegime);
+  const [taxRegime, setTaxRegime] = useState(savedRegimeIsValid ? doctor.billing.taxRegime : "612");
+
+  // Handle each successful save exactly once (the state object stays "ok" afterwards).
+  const handled = useRef<FormState | null>(null);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
+  useEffect(() => {
+    if (state.ok && handled.current !== state) {
+      handled.current = state;
+      onSavedRef.current();
+    }
+  }, [state]);
 
   return (
     <form action={action} noValidate className="space-y-4">
@@ -95,7 +119,7 @@ export function ProfileForm({
                 name="title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                disabled={disabled}
+                disabled={locked}
                 className={cn(inputClass, "border-border")}
               >
                 <option>Dr.</option>
@@ -103,13 +127,13 @@ export function ProfileForm({
               </select>
             </Label>
             <Label label="Nombre completo" error={errors.fullName}>
-              <TextInput name="fullName" initial={doctor.fullName} invalid={!!errors.fullName} disabled={disabled} />
+              <TextInput name="fullName" initial={doctor.fullName} invalid={!!errors.fullName} disabled={locked} />
             </Label>
           </div>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Label label="Especialidad" error={errors.specialty}>
-              {disabled ? (
-                <input value={doctor.specialty} disabled className={cn(inputClass, "border-border")} />
+              {locked ? (
+                <LockedValue value={doctor.specialty} />
               ) : (
                 <Combobox
                   name="specialty"
@@ -121,10 +145,10 @@ export function ProfileForm({
               )}
             </Label>
             <Label label="Teléfono del consultorio" error={errors.phone}>
-              <PhoneInput name="phone" defaultValue={doctor.phone} invalid={!!errors.phone} disabled={disabled} />
+              <PhoneInput name="phone" defaultValue={doctor.phone} invalid={!!errors.phone} disabled={locked} />
             </Label>
-            <Label label="Correo de la cuenta" hint="Es tu usuario para entrar; se cambia desde la cuenta.">
-              <input value={doctor.email} disabled className={cn(inputClass, "border-border")} />
+            <Label label="Correo de la cuenta" hint="Es tu usuario para entrar.">
+              <LockedValue value={doctor.email} />
             </Label>
           </div>
         </CardContent>
@@ -135,11 +159,11 @@ export function ProfileForm({
         <CardContent>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Label label="Nombre" error={errors.clinicName}>
-              <TextInput name="clinicName" initial={clinic.name} invalid={!!errors.clinicName} disabled={disabled} />
+              <TextInput name="clinicName" initial={clinic.name} invalid={!!errors.clinicName} disabled={locked} />
             </Label>
             <Label label="Ciudad" error={errors.city}>
-              {disabled ? (
-                <input value={clinic.city} disabled className={cn(inputClass, "border-border")} />
+              {locked ? (
+                <LockedValue value={clinic.city} />
               ) : (
                 <Combobox
                   name="city"
@@ -162,30 +186,39 @@ export function ProfileForm({
         <CardContent>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Label label="Nombre o razón social" hint="Tal como aparece en tu constancia de situación fiscal.">
-              <TextInput name="legalName" initial={doctor.billing.legalName} disabled={disabled} />
+              <TextInput name="legalName" initial={doctor.billing.legalName} disabled={locked} />
             </Label>
             <Label label="RFC" error={errors.rfc}>
               <TextInput
                 name="rfc"
                 initial={doctor.billing.taxId}
                 invalid={!!errors.rfc}
-                disabled={disabled}
+                disabled={locked}
                 maxLength={13}
                 autoCapitalize="characters"
-                className={cn(inputClass, "uppercase", errors.rfc ? "border-danger" : "border-border")}
+                placeholder={locked ? "" : "13 caracteres"}
+                className="uppercase"
               />
             </Label>
-            <Label label="Régimen fiscal" error={errors.taxRegime}>
+            <Label
+              label="Régimen fiscal"
+              error={errors.taxRegime}
+              hint={
+                savedRegimeIsValid
+                  ? "Como persona física que emite honorarios médicos: 612 o 626 (RESICO)."
+                  : "Tu régimen guardado no es válido para honorarios médicos: elige 612 o 626 y guarda."
+              }
+            >
               <select
                 name="taxRegime"
                 value={taxRegime}
                 onChange={(event) => setTaxRegime(event.target.value)}
-                disabled={disabled}
-                className={cn(inputClass, "border-border")}
+                disabled={locked}
+                className={cn(inputClass, savedRegimeIsValid ? "border-border" : "border-danger")}
               >
-                {Object.entries(TAX_REGIME_LABEL).map(([code, label]) => (
+                {ISSUER_TAX_REGIMES.map((code) => (
                   <option key={code} value={code}>
-                    {label}
+                    {TAX_REGIME_LABEL[code]}
                   </option>
                 ))}
               </select>
@@ -195,7 +228,7 @@ export function ProfileForm({
                 name="postalCode"
                 initial={doctor.billing.postalCode}
                 invalid={!!errors.postalCode}
-                disabled={disabled}
+                disabled={locked}
                 inputMode="numeric"
                 maxLength={5}
               />
@@ -205,33 +238,90 @@ export function ProfileForm({
                 name="licenseNumber"
                 initial={doctor.billing.licenseNumber.replace(/^DEMO-/, "")}
                 invalid={!!errors.licenseNumber}
-                disabled={disabled}
+                disabled={locked}
                 inputMode="numeric"
                 maxLength={8}
               />
             </Label>
             <Label label="Dirección fiscal" className="sm:col-span-2">
-              <TextInput name="address" initial={doctor.billing.address} disabled={disabled} />
+              <TextInput name="address" initial={doctor.billing.address} disabled={locked} />
             </Label>
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {state.ok ? (
-          <p role="status" className="flex items-center gap-1.5 text-sm text-primary">
-            <CheckCircle2 className="size-4" aria-hidden /> Cambios guardados.
-          </p>
-        ) : null}
-        {state.error ? (
-          <p role="alert" className="text-sm text-danger">
-            {state.error}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={pending || disabled}>
-          {pending ? "Guardando…" : "Guardar cambios"}
-        </Button>
-      </div>
+      {footer(state, pending)}
     </form>
+  );
+}
+
+/**
+ * Profile is locked by default ("view" mode). "Editar" unlocks it; "Guardar
+ * cambios" saves and locks it again; "Cancelar" discards what was typed.
+ */
+export function ProfileForm({
+  doctor,
+  clinic,
+  editable,
+}: {
+  doctor: Doctor;
+  clinic: Clinic;
+  /** False in the demo: the profile can be viewed but never edited. */
+  editable: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  // Remounting the fields resets everything the doctor typed (Cancel) or
+  // reloads the saved values (after saving).
+  const [version, setVersion] = useState(0);
+
+  const startEditing = () => {
+    setSaved(false);
+    setEditing(true);
+  };
+  const cancel = () => {
+    setEditing(false);
+    setVersion((v) => v + 1);
+  };
+
+  return (
+    <ProfileFields
+      key={version}
+      doctor={doctor}
+      clinic={clinic}
+      locked={!editing}
+      onSaved={() => {
+        setEditing(false);
+        setSaved(true);
+      }}
+      footer={(state, pending) => (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {saved && !editing ? (
+            <p role="status" className="mr-auto flex items-center gap-1.5 text-sm text-primary">
+              <CheckCircle2 className="size-4" aria-hidden /> Cambios guardados.
+            </p>
+          ) : null}
+          {editing && state.error ? (
+            <p role="alert" className="mr-auto text-sm text-danger">
+              {state.error}
+            </p>
+          ) : null}
+          {editing ? (
+            <>
+              <Button type="button" variant="secondary" onClick={cancel} disabled={pending}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Guardando…" : "Guardar cambios"}
+              </Button>
+            </>
+          ) : (
+            <Button type="button" onClick={startEditing} disabled={!editable}>
+              <Pencil className="size-4" aria-hidden /> Editar perfil
+            </Button>
+          )}
+        </div>
+      )}
+    />
   );
 }

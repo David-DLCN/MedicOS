@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { AgendaDay } from "./get-appointments-data";
 import { agendaHref } from "./agenda-toolbar";
 import { APPOINTMENT_STATUS } from "./labels";
+import { BusyEventChip } from "./busy-event";
 
 const STATUS_BORDER = {
   scheduled: "border-l-info/40",
@@ -31,32 +32,37 @@ export function WeekView({ days }: { days: AgendaDay[] }) {
             <span className="tabular text-xs text-subtle">{day.rows.length}</span>
           </Link>
           <div className="flex-1 space-y-1.5 p-2">
-            {day.rows.length === 0 ? (
+            {day.rows.length === 0 && day.events.length === 0 ? (
               <p className="px-1 py-3 text-center text-xs text-subtle">Sin citas</p>
             ) : (
-              day.rows.map(({ appointment, patientName, consultation }) => (
-                <Link
-                  key={appointment.id}
-                  href={`/appointments/${appointment.id}`}
-                  title={`${patientName} · ${APPOINTMENT_STATUS[appointment.status].label}`}
-                  className={cn(
-                    "block rounded-md border border-l-[3px] border-border bg-surface px-2 py-1.5 transition-colors hover:bg-surface-muted",
-                    STATUS_BORDER[appointment.status],
-                    appointment.status === "cancelled" && "opacity-60",
-                  )}
-                >
-                  <p className="tabular text-[11px] font-medium text-muted">{formatTime(appointment.startsAt)}</p>
-                  <p
+              <>
+                {day.events.map((event) => (
+                  <BusyEventChip key={event.id} event={event} />
+                ))}
+                {day.rows.map(({ appointment, patientName, consultation }) => (
+                  <Link
+                    key={appointment.id}
+                    href={`/appointments/${appointment.id}`}
+                    title={`${patientName} · ${APPOINTMENT_STATUS[appointment.status].label}`}
                     className={cn(
-                      "truncate text-xs font-medium",
-                      appointment.status === "cancelled" && "line-through",
+                      "block rounded-md border border-l-[3px] border-border bg-surface px-2 py-1.5 transition-colors hover:bg-surface-muted",
+                      STATUS_BORDER[appointment.status],
+                      appointment.status === "cancelled" && "opacity-60",
                     )}
                   >
-                    {patientName}
-                  </p>
-                  <p className="truncate text-[11px] text-subtle">{consultation?.name}</p>
-                </Link>
-              ))
+                    <p className="tabular text-[11px] font-medium text-muted">{formatTime(appointment.startsAt)}</p>
+                    <p
+                      className={cn(
+                        "truncate text-xs font-medium",
+                        appointment.status === "cancelled" && "line-through",
+                      )}
+                    >
+                      {patientName}
+                    </p>
+                    <p className="truncate text-[11px] text-subtle">{consultation?.name}</p>
+                  </Link>
+                ))}
+              </>
             )}
           </div>
         </Card>

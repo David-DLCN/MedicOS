@@ -153,6 +153,13 @@ src/
   teléfono de 10 dígitos guardado en formato E.164, y edición del perfil, consultorio, datos fiscales
   (RFC, régimen, C.P., cédula) y de las consultas y procedimientos (crear, editar, desactivar).
 
+- **Importar calendarios `.ics`** (Citas → «Importar calendario»): Google, Outlook o Apple. Zonas
+  horarias, eventos de todo el día y repetidos (`lib/calendar/ics.ts`, con `ical.js`). Se guardan como
+  tiempo ocupado en `calendar_events` (migración `20261124000000_calendar_events.sql`), sin duplicar al
+  reimportar, y se ven en la agenda del día y de la semana.
+- **Perfil en modo ver/editar**: bloqueado por defecto; «Editar perfil» → «Guardar cambios» / «Cancelar».
+  El régimen fiscal del médico se limita a 612 o 626 (RESICO).
+
 ## Decisiones abiertas
 
 - **Infraestructura de pagos para el marketplace.** Stripe Connect encaja de forma natural con

@@ -5,18 +5,34 @@ import { Badge } from "@/components/ui/badge";
 import { PAYMENT_STATUS } from "@/features/finance/labels";
 import { formatMoney, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { CalendarEvent } from "@/lib/domain/types";
+import { BusyEventRow } from "./busy-event";
 import type { AppointmentRow } from "./get-appointments-data";
 import { APPOINTMENT_STATUS, CHANNEL_LABEL, MODALITY_LABEL } from "./labels";
 import { ReminderIndicator } from "./reminder-indicator";
 import { reminderState } from "@/lib/domain/reminders";
 
 /** Full-width list of appointments for a single day. */
-export function AppointmentList({ rows, now }: { rows: AppointmentRow[]; now: Date }) {
+/** One day: appointments and imported busy time, in chronological order (all-day busy time first). */
+export function AppointmentList({
+  rows,
+  events = [],
+  now,
+}: {
+  rows: AppointmentRow[];
+  events?: CalendarEvent[];
+  now: Date;
+}) {
+  const items = [
+    ...rows.map((row) => ({ key: row.appointment.id, at: row.appointment.startsAt, row, event: null })),
+    ...events.map((event) => ({ key: `ev-${event.id}`, at: event.allDay ? "" : event.startsAt, row: null, event })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
   return (
     <ul className="divide-y divide-border">
-      {rows.map((row) => (
-        <li key={row.appointment.id}>
-          <AppointmentListItem row={row} now={now} />
+      {items.map((item) => (
+        <li key={item.key}>
+          {item.row ? <AppointmentListItem row={item.row} now={now} /> : <BusyEventRow event={item.event!} />}
         </li>
       ))}
     </ul>

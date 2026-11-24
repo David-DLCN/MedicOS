@@ -234,3 +234,17 @@ export interface Invoice {
 export function isActiveType(type: ConsultationType) {
   return type.active !== false;
 }
+
+// ---------------------------------------------------------------------------
+// External calendar events (imported .ics): busy time, not appointments
+// ---------------------------------------------------------------------------
+
+export interface CalendarEvent {
+  id: ID;
+  title: string;
+  location: string;
+  startsAt: ISODateTime;
+  endsAt: ISODateTime;
+  allDay: boolean;
+  source: string;
+}

@@ -15,6 +15,12 @@ export const TAX_REGIME_LABEL: Record<string, string> = {
   "601": "601 · General de ley personas morales",
 };
 
+/**
+ * Regimes a doctor can issue medical-fee invoices under as a persona física:
+ * 612 (actividades empresariales y profesionales) or 626 (RESICO).
+ */
+export const ISSUER_TAX_REGIMES = ["612", "626"] as const;
+
 /** c_UsoCFDI: D01 is the personal deduction for medical fees. */
 export const CFDI_USE_LABEL: Record<string, string> = {
   D01: "D01 · Honorarios médicos, dentales y gastos hospitalarios",

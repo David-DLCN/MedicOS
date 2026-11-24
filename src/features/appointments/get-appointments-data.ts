@@ -2,12 +2,19 @@ import {
   getNow,
   getPracticeContext,
   listAppointments,
+  listCalendarEvents,
   listPatients,
   listTransactionsForAppointments,
 } from "@/lib/data/repository";
 import { addDays, isSameDay, startOfDay, startOfWeek } from "@/lib/domain/dates";
 import { indexById, patientName } from "@/lib/domain/lookup";
-import type { Appointment, AppointmentStatus, ConsultationType, Transaction } from "@/lib/domain/types";
+import type {
+  Appointment,
+  AppointmentStatus,
+  CalendarEvent,
+  ConsultationType,
+  Transaction,
+} from "@/lib/domain/types";
 
 export type AgendaView = "day" | "week";
 
@@ -22,6 +29,8 @@ export interface AgendaDay {
   date: Date;
   isToday: boolean;
   rows: AppointmentRow[];
+  /** Busy time imported from other calendars that overlaps this day. */
+  events: CalendarEvent[];
 }
 
 export interface AgendaSummary {
@@ -41,10 +50,11 @@ export async function getAgendaData(anchor: Date, view: AgendaView) {
   const from = view === "week" ? startOfWeek(anchor) : startOfDay(anchor);
   const to = addDays(from, view === "week" ? 7 : 1);
 
-  const [context, patients, appointments] = await Promise.all([
+  const [context, patients, appointments, calendarEvents] = await Promise.all([
     getPracticeContext(),
     listPatients(),
     listAppointments({ from, to }),
+    listCalendarEvents({ from, to }),
   ]);
   const transactions = await listTransactionsForAppointments(appointments.map((apt) => apt.id));
 
@@ -84,6 +94,9 @@ export async function getAgendaData(anchor: Date, view: AgendaView) {
       date,
       isToday: isSameDay(date, now),
       rows: rows.filter((row) => isSameDay(new Date(row.appointment.startsAt), date)),
+      events: calendarEvents.filter(
+        (event) => Date.parse(event.startsAt) < addDays(date, 1).getTime() && Date.parse(event.endsAt) > date.getTime(),
+      ),
     };
   });
 

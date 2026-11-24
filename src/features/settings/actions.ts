@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { IS_LIVE } from "@/lib/config";
 import { isKnownCity } from "@/lib/catalogs/mx-locations";
 import { isKnownSpecialty } from "@/lib/catalogs/medical-specialties";
-import { TAX_REGIME_LABEL } from "@/features/invoicing/sat-catalogs";
+import { ISSUER_TAX_REGIMES } from "@/features/invoicing/sat-catalogs";
 import { isValidRfc, normalizeRfc } from "@/lib/domain/invoicing";
 import { toE164Mx } from "@/lib/domain/phone";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -49,7 +49,9 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   if (clinicName.length < 2) fields.clinicName = "Escribe el nombre del consultorio.";
   if (!isKnownCity(city)) fields.city = "Elige la ciudad de la lista.";
   if (rfc && !isValidRfc(rfc)) fields.rfc = "RFC inválido: 13 caracteres para personas físicas.";
-  if (taxRegime && !TAX_REGIME_LABEL[taxRegime]) fields.taxRegime = "Elige un régimen de la lista.";
+  if (taxRegime && !(ISSUER_TAX_REGIMES as readonly string[]).includes(taxRegime)) {
+    fields.taxRegime = "Como persona física que emite honorarios médicos, tu régimen es 612 o 626 (RESICO).";
+  }
   if (postalCode && !/^\d{5}$/.test(postalCode)) fields.postalCode = "El código postal tiene 5 dígitos.";
   if (license && !/^\d{7,8}$/.test(license)) fields.licenseNumber = "La cédula profesional tiene 7 u 8 dígitos.";
   if (Object.keys(fields).length > 0) return { error: "Revisa los campos marcados.", fields };

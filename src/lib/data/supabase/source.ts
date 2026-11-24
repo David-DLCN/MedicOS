@@ -9,6 +9,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ID } from "@/lib/domain/types";
 import {
   toAppointment,
+  toCalendarEvent,
   toClinic,
   toConsultationType,
   toDoctor,
@@ -131,6 +132,21 @@ export const supabaseSource: DataSource = {
   },
   async listIntegrations() {
     return integrations;
+  },
+  async listCalendarEvents(range) {
+    const db = await createSupabaseServerClient();
+    // Overlap: starts before the range ends and ends after it starts.
+    return fetchAll(
+      (from, to) =>
+        db
+          .from("calendar_events")
+          .select("*")
+          .lt("starts_at", range.to.toISOString())
+          .gt("ends_at", range.from.toISOString())
+          .order("starts_at")
+          .range(from, to),
+      toCalendarEvent,
+    );
   },
   async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
     if (!/^[0-9a-f-]{36}$/i.test(token)) return null;

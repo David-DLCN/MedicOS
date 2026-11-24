@@ -68,6 +68,10 @@ export const mockSource: DataSource = {
   async listIntegrations() {
     return integrations;
   },
+  async listCalendarEvents() {
+    // The demo has no imported calendars (imports need an account).
+    return [];
+  },
   async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
     const { transactions, appointments, patients, invoices } = data();
     const transaction = transactions.find((txn) => txn.id === token);

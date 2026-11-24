@@ -1,6 +1,7 @@
 /** Row (snake_case, Postgres) → domain (camelCase) mappers for the Supabase data source. */
 import type {
   Appointment,
+  CalendarEvent,
   AppointmentStatus,
   BookingChannel,
   Clinic,
@@ -104,6 +105,18 @@ export function toTransaction(row: Row): Transaction {
     createdAt: iso(row.created_at)!,
     settledAt: iso(row.settled_at),
     invoiceToken: row.invoice_token,
+  };
+}
+
+export function toCalendarEvent(row: Row): CalendarEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    location: row.location,
+    startsAt: iso(row.starts_at)!,
+    endsAt: iso(row.ends_at)!,
+    allDay: row.all_day,
+    source: row.source,
   };
 }
 

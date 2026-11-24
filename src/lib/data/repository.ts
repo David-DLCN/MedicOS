@@ -47,3 +47,4 @@ export const getInvoiceForTransaction = (transactionId: ID) => source.getInvoice
 export const listInvoices = () => source.listInvoices();
 export const listIntegrations = () => source.listIntegrations();
 export const getSelfInvoiceView = (token: string) => source.getSelfInvoiceView(token);
+export const listCalendarEvents = (range: DateRange) => source.listCalendarEvents(range);
