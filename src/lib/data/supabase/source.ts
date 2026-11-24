@@ -58,7 +58,6 @@ export const supabaseSource: DataSource = {
     const { data: types, error: typesError } = await db
       .from("consultation_types")
       .select("*")
-      .eq("active", true)
       .order("price_amount", { ascending: false });
     if (typesError) throw new Error(typesError.message);
     return {

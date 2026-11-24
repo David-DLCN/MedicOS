@@ -51,6 +51,7 @@ export function toConsultationType(row: Row): ConsultationType {
     durationMinutes: row.duration_minutes,
     price: { amount: row.price_amount, currency: row.currency },
     modality: row.modality as ConsultationModality,
+    active: row.active !== false,
   };
 }
 

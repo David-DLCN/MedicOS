@@ -43,6 +43,8 @@ export interface ConsultationType {
   durationMinutes: number;
   price: Money;
   modality: ConsultationModality;
+  /** Inactive types stay for history but are no longer offered. Defaults to true. */
+  active?: boolean;
 }
 
 /** Fiscal data printed on receipts and CFDI invoices (Mexico, SAT). */
@@ -226,4 +228,9 @@ export interface Invoice {
   subtotal: Money;
   /** ISR withheld when the receiver is a company (persona moral), minor units. */
   isrWithheld: number;
+}
+
+/** Whether a consultation type is still offered to patients. */
+export function isActiveType(type: ConsultationType) {
+  return type.active !== false;
 }

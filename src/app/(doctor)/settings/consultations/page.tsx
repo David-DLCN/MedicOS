@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { Video } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Table, Td, Th } from "@/components/ui/table";
-import { MODALITY_LABEL } from "@/features/appointments/labels";
+import { ConsultationTypesEditor } from "@/features/settings/consultation-types-editor";
 import { ReadOnlyNote } from "@/features/settings/read-only-note";
+import { IS_LIVE } from "@/lib/config";
 import { getNow, getPracticeContext, listAppointments, listTransactions } from "@/lib/data/repository";
 import { addDays, isWithin, startOfDay } from "@/lib/domain/dates";
 import { indexById } from "@/lib/domain/lookup";
-import { formatAmount, formatMoney, formatNumber, formatShare } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Consultas · Ajustes" };
 
@@ -40,55 +38,24 @@ export default async function ConsultationSettingsPage() {
   }
   const totalRevenue = [...usage.values()].reduce((sum, item) => sum + item.revenue, 0);
 
+  const rows = consultationTypes.map((type) => {
+    const stats = usage.get(type.id)!;
+    return { type, ...stats, share: totalRevenue === 0 ? 0 : stats.revenue / totalRevenue };
+  });
+
   return (
     <>
-      <ReadOnlyNote>
-        Solo lectura en esta versión: podrás crear consultas y cambiar precios cuando existan las cuentas de
-        usuario.
-      </ReadOnlyNote>
+      {IS_LIVE ? null : (
+        <ReadOnlyNote>Estás en la demo: puedes ver tus consultas, pero los cambios no se guardan.</ReadOnlyNote>
+      )}
 
       <Card>
         <CardHeader
-          title="Tipos de consulta"
-          description={`Lo que ofreces a tus pacientes y su uso en los últimos ${WINDOW_DAYS} días.`}
+          title="Consultas y procedimientos"
+          description={`Lo que ofreces a tus pacientes, con su precio y su uso en los últimos ${WINDOW_DAYS} días. Desactivar una consulta la oculta de tu perfil sin borrar el historial.`}
         />
-        <CardContent className="pt-2">
-          <Table>
-            <thead>
-              <tr>
-                <Th>Consulta</Th>
-                <Th>Duración</Th>
-                <Th className="text-right">Precio</Th>
-                <Th className="text-right">Realizadas</Th>
-                <Th className="text-right">Ingresos</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {consultationTypes.map((type) => {
-                const stats = usage.get(type.id)!;
-                return (
-                  <tr key={type.id}>
-                    <Td>
-                      <p className="font-medium">{type.name}</p>
-                      <p className="flex items-center gap-1 text-xs text-muted">
-                        {type.modality === "video" ? <Video className="size-3.5" aria-hidden /> : null}
-                        {MODALITY_LABEL[type.modality]}
-                      </p>
-                    </Td>
-                    <Td className="tabular text-muted">{type.durationMinutes} min</Td>
-                    <Td className="tabular text-right font-semibold">{formatMoney(type.price)}</Td>
-                    <Td className="tabular text-right">{formatNumber(stats.completed)}</Td>
-                    <Td className="tabular text-right">
-                      {formatAmount(stats.revenue)}{" "}
-                      <span className="text-xs text-muted">
-                        · {formatShare(totalRevenue === 0 ? 0 : stats.revenue / totalRevenue)}
-                      </span>
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
+        <CardContent className="pt-1">
+          <ConsultationTypesEditor rows={rows} editable={IS_LIVE} windowDays={WINDOW_DAYS} />
         </CardContent>
       </Card>
     </>

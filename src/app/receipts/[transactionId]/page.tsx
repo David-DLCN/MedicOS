@@ -14,6 +14,7 @@ import {
   getTransaction,
 } from "@/lib/data/repository";
 import { patientName } from "@/lib/domain/lookup";
+import { formatMxPhone } from "@/lib/domain/phone";
 import { canIssueReceipt, receiptNumber } from "@/lib/domain/receipts";
 import { formatDate, formatMoney, formatTime, formatCalendarDate } from "@/lib/format";
 
@@ -83,7 +84,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
               <div>
                 <dt className="sr-only">Contacto</dt>
                 <dd>
-                  {doctor.phone} · {doctor.email}
+                  Tel. {formatMxPhone(doctor.phone)} · {doctor.email}
                 </dd>
               </div>
             </dl>

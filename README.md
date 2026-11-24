@@ -148,6 +148,11 @@ src/
   su historial. En la demo no se envían mensajes: en producción se usará WhatsApp Business
   Platform con plantillas aprobadas por Meta.
 
+- **Alta y Ajustes editables (modo real)**: autocompletado de ciudades de México
+  (`lib/catalogs/mx-locations.ts`) y especialidades médicas (`lib/catalogs/medical-specialties.ts`),
+  teléfono de 10 dígitos guardado en formato E.164, y edición del perfil, consultorio, datos fiscales
+  (RFC, régimen, C.P., cédula) y de las consultas y procedimientos (crear, editar, desactivar).
+
 ## Decisiones abiertas
 
 - **Infraestructura de pagos para el marketplace.** Stripe Connect encaja de forma natural con
@@ -165,6 +170,5 @@ src/
 
 1. Registrar pacientes y citas reales desde la app (hoy el modo real lee datos; aún no hay formularios de alta).
 2. Documentos del paciente en Supabase Storage (hoy se guardan en el navegador).
-3. Edición de perfil, datos fiscales, consultas y precios en Ajustes.
 4. Timbrado CFDI real con un PAC y envío de recordatorios por WhatsApp Business.
 5. Aviso de privacidad y consentimiento (LFPDPPP) antes de guardar datos reales de pacientes.

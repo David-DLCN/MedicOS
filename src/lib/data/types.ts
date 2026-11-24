@@ -25,6 +25,7 @@ export interface DateRange {
 export interface PracticeContext {
   doctor: Doctor;
   clinic: Clinic;
+  /** All consultation types, including inactive ones (needed to name past appointments). */
   consultationTypes: ConsultationType[];
 }
 
