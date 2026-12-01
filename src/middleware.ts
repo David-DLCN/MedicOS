@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest) {
 
   if (!isSupabaseConfigured) {
     // There are no accounts in the demo.
-    if (pathname.startsWith("/login") || pathname.startsWith("/onboarding")) {
+    if (["/login", "/onboarding", "/restablecer"].some((path) => pathname.startsWith(path))) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
     return NextResponse.next();

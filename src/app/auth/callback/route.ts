@@ -1,16 +1,26 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-/** Landing point of e-mail confirmation links: exchanges the code for a session. */
+/**
+ * Landing point of e-mail links (confirm account, recover password).
+ * Accepts both formats Supabase can send: `?code=` (PKCE) and `?token_hash=&type=`.
+ */
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  const next = request.nextUrl.searchParams.get("next") ?? "/dashboard";
+  const params = request.nextUrl.searchParams;
+  const code = params.get("code");
+  const tokenHash = params.get("token_hash");
+  const type = params.get("type") as EmailOtpType | null;
+  const next = params.get("next") ?? (type === "recovery" ? "/restablecer" : "/dashboard");
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 
+  const supabase = await createSupabaseServerClient();
+  let ok = false;
   if (code) {
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(safeNext, request.url));
+    ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
+  } else if (tokenHash && type) {
+    ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
   }
+  if (ok) return NextResponse.redirect(new URL(safeNext, request.url));
   return NextResponse.redirect(new URL("/login?error=link", request.url));
 }

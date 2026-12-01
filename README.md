@@ -40,8 +40,9 @@ npm run build      # build de producción
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. **SQL Editor** → pega y ejecuta [`supabase/migrations/20261115000000_initial_schema.sql`](supabase/migrations/20261115000000_initial_schema.sql).
-3. **Authentication → URL Configuration**: *Site URL* = tu dirección de Vercel; en *Redirect URLs*
-   añade `https://TU-APP.vercel.app/auth/callback` y `http://localhost:3000/auth/callback`.
+3. **Authentication → URL Configuration**: *Site URL* = `http://localhost:3000` mientras desarrollas
+   en local (después, tu dominio); en *Redirect URLs* añade `http://localhost:3000/**` y la de tu dominio.
+   Los enlaces de confirmación y de «¿Olvidaste tu contraseña?» solo funcionan hacia esas direcciones.
 4. **Project Settings → API Keys / Data API**: copia la *Project URL* y la clave **pública**
    (*publishable* o *anon*). Nunca uses la *service_role / secret key* en la app.
 5. En Vercel (**Settings → Environment Variables**) y en un `.env.local` (ver `.env.example`)
