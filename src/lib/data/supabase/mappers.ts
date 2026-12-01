@@ -15,13 +15,15 @@ import type {
   Transaction,
 } from "@/lib/domain/types";
 
+import { DEFAULT_SCHEDULE, normalizeSchedule } from "@/lib/domain/booking";
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come untyped from PostgREST */
 type Row = Record<string, any>;
 
 const iso = (value: string | null) => (value === null ? null : new Date(value).toISOString());
 
 export function toClinic(row: Row): Clinic {
-  return { id: row.id, name: row.name, city: row.city };
+  return { id: row.id, name: row.name, city: row.city, address: row.address ?? "" };
 }
 
 export function toDoctor(row: Row): Doctor {
@@ -40,6 +42,15 @@ export function toDoctor(row: Row): Doctor {
       postalCode: row.billing_postal_code,
       licenseNumber: row.license_number,
       address: row.billing_address,
+    },
+    // Columns from the online-booking migration; defaults keep older databases working.
+    website: {
+      slug: row.slug ?? "",
+      bio: row.bio ?? "",
+      published: row.published === true,
+      schedule: row.schedule ? normalizeSchedule(row.schedule) : DEFAULT_SCHEDULE,
+      noticeMinutes: row.booking_notice_minutes ?? 120,
+      horizonDays: row.booking_horizon_days ?? 30,
     },
   };
 }

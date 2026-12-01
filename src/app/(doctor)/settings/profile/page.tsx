@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { MapPin, Video } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { MODALITY_LABEL } from "@/features/appointments/labels";
 import { ProfileForm } from "@/features/settings/profile-form";
@@ -32,8 +32,12 @@ export default async function ProfileSettingsPage() {
         <Card className="self-start lg:col-span-2">
           <CardHeader
             title="Tu perfil público"
-            description="Así te verán los pacientes en el marketplace de MedicOS (próximamente)."
-            action={<Badge tone="info">Vista previa</Badge>}
+            description="Así te ven los pacientes en el directorio de MedicOS."
+            action={
+              <Link href="/settings/website" className="text-sm font-medium text-primary hover:underline">
+                Página web
+              </Link>
+            }
           />
           <CardContent>
             <div className="rounded-xl border border-border p-5">

@@ -57,6 +57,7 @@ export function formatShare(ratio: number) {
 
 const dateFormatters = {
   short: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }),
+  day: new Intl.DateTimeFormat(locale, { day: "numeric", timeZone }),
   medium: new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",

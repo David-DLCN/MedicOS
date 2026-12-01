@@ -84,3 +84,8 @@ export function ageOn(dateOfBirth: string, on: Date) {
   if (beforeBirthday) age -= 1;
   return age;
 }
+
+/** Day of the week on the clinic's calendar (0 = Sunday … 6 = Saturday). */
+export function localWeekday(date: Date) {
+  return toWall(date).getUTCDay();
+}

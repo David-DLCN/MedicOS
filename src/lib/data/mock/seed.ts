@@ -5,6 +5,7 @@
  */
 import type { Clinic, ConsultationType, Doctor, Integration } from "@/lib/domain/types";
 import { APP_CONFIG } from "@/lib/config";
+import { DEFAULT_SCHEDULE } from "@/lib/domain/booking";
 
 const currency = APP_CONFIG.currency;
 
@@ -12,6 +13,7 @@ export const clinic: Clinic = {
   id: "clinic_demo",
   name: "Consultorio Herrera",
   city: "Monterrey, N.L.",
+  address: "Av. Ejemplo 123, consultorio 4, Col. Centro, Monterrey, N.L.",
 };
 
 export const doctor: Doctor = {
@@ -29,6 +31,16 @@ export const doctor: Doctor = {
     postalCode: "64000",
     licenseNumber: "DEMO-1234567",
     address: "Av. Ejemplo 123, consultorio 4, Col. Centro, Monterrey, N.L.",
+  },
+  website: {
+    slug: "dra-lucia-herrera",
+    bio:
+      "Internista con 12 años de experiencia en Monterrey. Atiendo diabetes, hipertensión, chequeos " +
+      "generales y seguimiento de enfermedades crónicas. Te explico tu diagnóstico con calma y sin prisas.",
+    published: true,
+    schedule: DEFAULT_SCHEDULE,
+    noticeMinutes: 120,
+    horizonDays: 30,
   },
 };
 

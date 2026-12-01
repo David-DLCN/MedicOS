@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase/env";
 
 /** Pages anyone can open without signing in (live mode). */
-const PUBLIC_PREFIXES = ["/login", "/auth", "/facturar", "/api/health"];
+const PUBLIC_PREFIXES = ["/login", "/auth", "/facturar", "/api/health", "/medicos", "/cita", "/privacidad"];
 
 /**
  * Live mode: refreshes the Supabase session cookie on every request and sends
@@ -39,10 +39,11 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublic = PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // "/" is the patient directory (marketplace).
+  const isPublic = pathname === "/" || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (!user && !isPublic) {
     const url = new URL("/login", request.url);
-    if (pathname !== "/" && pathname !== "/dashboard") url.searchParams.set("next", pathname + request.nextUrl.search);
+    if (pathname !== "/dashboard") url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   if (user && pathname.startsWith("/login")) {

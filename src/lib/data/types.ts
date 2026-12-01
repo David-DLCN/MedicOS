@@ -17,6 +17,7 @@ import type {
   PaymentMethod,
   Transaction,
 } from "@/lib/domain/types";
+import type { BookingView, BusyInterval, PublicDoctor, PublicDoctorSummary } from "@/lib/domain/booking";
 
 export interface DateRange {
   from: Date;
@@ -64,4 +65,15 @@ export interface DataSource {
   getSelfInvoiceView(token: string): Promise<SelfInvoiceView | null>;
   /** Busy time imported from other calendars (.ics), overlapping the range. */
   listCalendarEvents(range: DateRange): Promise<CalendarEvent[]>;
+
+  // Patient-facing (no login). Only public data; the database decides what is visible.
+  listPublicDoctors(filters: DirectoryFilters): Promise<PublicDoctorSummary[]>;
+  getPublicDoctor(slug: string): Promise<PublicDoctor | null>;
+  listBusyTimes(slug: string, range: DateRange): Promise<BusyInterval[]>;
+  getBooking(token: string): Promise<BookingView | null>;
+}
+
+export interface DirectoryFilters {
+  specialty?: string;
+  city?: string;
 }

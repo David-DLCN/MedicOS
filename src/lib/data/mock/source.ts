@@ -5,6 +5,10 @@ import { generateSampleDocuments } from "./documents";
 import { generateDataset, type MockDataset } from "./generate";
 import { generateSampleInvoices } from "./invoices";
 import { clinic, consultationTypes, doctor, integrations } from "./seed";
+import { DEMO_DIRECTORY, demoBusySlots } from "./directory";
+import { decodeDemoBooking } from "@/features/booking/demo-token";
+import type { BookingView, BusyInterval, PublicDoctorSummary } from "@/lib/domain/booking";
+import { addDays, startOfDay } from "@/lib/domain/dates";
 
 let dataset: (MockDataset & { documents: PatientDocument[]; invoices: Invoice[] }) | null = null;
 function data() {
@@ -100,6 +104,73 @@ export const mockSource: DataSource = {
       invoice: invoice
         ? { folio: invoice.folio, uuid: invoice.uuid, issuedAt: invoice.issuedAt, receiverRfc: invoice.receiver.rfc }
         : null,
+    };
+  },
+  async listPublicDoctors(filters): Promise<PublicDoctorSummary[]> {
+    return DEMO_DIRECTORY.filter(
+      (d) => (!filters.specialty || d.specialty === filters.specialty) && (!filters.city || d.clinic.city === filters.city),
+    )
+      .map((d) => ({
+        slug: d.slug,
+        title: d.title,
+        fullName: d.fullName,
+        specialty: d.specialty,
+        bio: d.bio,
+        clinicName: d.clinic.name,
+        city: d.clinic.city,
+        minPrice: d.consultationTypes.length
+          ? d.consultationTypes.reduce((min, t) => (t.price.amount < min.amount ? t.price : min), d.consultationTypes[0]!.price)
+          : null,
+        offersVideo: d.consultationTypes.some((t) => t.modality === "video"),
+      }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
+  },
+  async getPublicDoctor(slug) {
+    return DEMO_DIRECTORY.find((d) => d.slug === slug) ?? null;
+  },
+  async listBusyTimes(slug, range): Promise<BusyInterval[]> {
+    if (slug === doctor.website.slug) {
+      return data()
+        .appointments.filter(
+          (apt) =>
+            apt.status !== "cancelled" &&
+            Date.parse(apt.startsAt) < range.to.getTime() &&
+            Date.parse(apt.endsAt) > range.from.getTime(),
+        )
+        .map((apt) => ({ startsAt: apt.startsAt, endsAt: apt.endsAt }));
+    }
+    if (!DEMO_DIRECTORY.some((d) => d.slug === slug)) return [];
+    const busy: BusyInterval[] = [];
+    for (let day = startOfDay(range.from); day < range.to; day = addDays(day, 1)) {
+      for (const [start, end] of demoBusySlots(slug, day)) {
+        busy.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() });
+      }
+    }
+    return busy;
+  },
+  async getBooking(token): Promise<BookingView | null> {
+    const booking = decodeDemoBooking(token);
+    if (!booking) return null;
+    const publicDoctor = DEMO_DIRECTORY.find((d) => d.slug === booking.slug);
+    const type = publicDoctor?.consultationTypes.find((t) => t.id === booking.typeId);
+    if (!publicDoctor || !type) return null;
+    const starts = new Date(booking.startsAt);
+    return {
+      status: "scheduled",
+      startsAt: starts.toISOString(),
+      endsAt: new Date(starts.getTime() + type.durationMinutes * 60000).toISOString(),
+      modality: type.modality,
+      consultationName: type.name,
+      price: type.price,
+      patientFirstName: booking.firstName,
+      doctor: {
+        slug: publicDoctor.slug,
+        title: publicDoctor.title,
+        fullName: publicDoctor.fullName,
+        specialty: publicDoctor.specialty,
+      },
+      clinic: publicDoctor.clinic,
+      cancelUntil: new Date(starts.getTime() - publicDoctor.noticeMinutes * 60000).toISOString(),
     };
   },
 };

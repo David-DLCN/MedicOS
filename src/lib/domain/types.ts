@@ -11,6 +11,8 @@
  * - Money is always stored in minor units (cents) together with its currency.
  */
 
+import type { DoctorWebsite } from "./booking";
+
 export type ID = string;
 export type ISODateTime = string;
 export type ISODate = string; // YYYY-MM-DD
@@ -31,6 +33,8 @@ export interface Clinic {
   id: ID;
   name: string;
   city: string;
+  /** Street address shown to patients on the public page. */
+  address: string;
 }
 
 export type ConsultationModality = "in_person" | "video";
@@ -72,6 +76,8 @@ export interface Doctor {
   email: string;
   phone: string;
   billing: DoctorBilling;
+  /** Public page and online booking settings. */
+  website: DoctorWebsite;
 }
 
 // ---------------------------------------------------------------------------

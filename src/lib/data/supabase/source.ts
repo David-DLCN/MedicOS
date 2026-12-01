@@ -7,6 +7,7 @@ import type { DataSource, DateRange, SelfInvoiceView } from "@/lib/data/types";
 import { integrations } from "@/lib/data/mock/seed";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ID } from "@/lib/domain/types";
+import { normalizeSchedule, type BookingView, type PublicDoctor } from "@/lib/domain/booking";
 import {
   toAppointment,
   toCalendarEvent,
@@ -180,6 +181,86 @@ export const supabaseSource: DataSource = {
             receiverRfc: row.invoice_receiver_rfc,
           }
         : null,
+    };
+  },
+  async listPublicDoctors(filters) {
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("public_doctors", {
+      p_specialty: filters.specialty ?? null,
+      p_city: filters.city ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Row[]).map((row) => ({
+      slug: row.slug,
+      title: row.title,
+      fullName: row.full_name,
+      specialty: row.specialty,
+      bio: row.bio,
+      clinicName: row.clinic_name,
+      city: row.city,
+      minPrice: row.min_price === null ? null : { amount: row.min_price, currency: row.currency },
+      offersVideo: row.offers_video === true,
+    }));
+  },
+  async getPublicDoctor(slug): Promise<PublicDoctor | null> {
+    if (!/^[a-z0-9-]{3,60}$/.test(slug)) return null;
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("public_doctor", { p_slug: slug });
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    const row = data as Row;
+    return {
+      slug: row.slug,
+      title: row.title,
+      fullName: row.fullName,
+      specialty: row.specialty,
+      bio: row.bio,
+      licenseNumber: row.licenseNumber,
+      published: row.published === true,
+      clinic: row.clinic,
+      schedule: normalizeSchedule(row.schedule),
+      noticeMinutes: row.noticeMinutes,
+      horizonDays: row.horizonDays,
+      consultationTypes: ((row.consultationTypes ?? []) as Row[]).map((t) => ({
+        id: t.id,
+        name: t.name,
+        durationMinutes: t.durationMinutes,
+        price: { amount: t.price, currency: t.currency },
+        modality: t.modality,
+      })),
+    };
+  },
+  async listBusyTimes(slug, range) {
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("public_busy", {
+      p_slug: slug,
+      p_from: range.from.toISOString(),
+      p_to: range.to.toISOString(),
+    });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Row[]).map((row) => ({
+      startsAt: new Date(row.starts_at).toISOString(),
+      endsAt: new Date(row.ends_at).toISOString(),
+    }));
+  },
+  async getBooking(token): Promise<BookingView | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("booking_view", { p_token: token });
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    const row = data as Row;
+    return {
+      status: row.status,
+      startsAt: new Date(row.startsAt).toISOString(),
+      endsAt: new Date(row.endsAt).toISOString(),
+      modality: row.modality,
+      consultationName: row.consultationName,
+      price: { amount: row.price, currency: row.currency },
+      patientFirstName: row.patientFirstName,
+      doctor: row.doctor,
+      clinic: row.clinic,
+      cancelUntil: new Date(row.cancelUntil).toISOString(),
     };
   },
 };

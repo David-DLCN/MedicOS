@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 export const SETTINGS_TABS = [
   { href: "/settings/profile", label: "Perfil" },
   { href: "/settings/consultations", label: "Consultas" },
+  { href: "/settings/website", label: "Página web" },
   { href: "/settings/integrations", label: "Integraciones" },
 ] as const;
 

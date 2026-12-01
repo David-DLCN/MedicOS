@@ -39,7 +39,8 @@ npm run build      # build de producción
 ### Activar el modo real
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. **SQL Editor** → pega y ejecuta [`supabase/migrations/20261115000000_initial_schema.sql`](supabase/migrations/20261115000000_initial_schema.sql).
+2. **SQL Editor** → pega y ejecuta, **en orden**, cada archivo de [`supabase/migrations/`](supabase/migrations)
+   (esquema inicial, calendarios `.ics` y reserva en línea).
 3. **Authentication → URL Configuration**: *Site URL* = `http://localhost:3000` mientras desarrollas
    en local (después, tu dominio); en *Redirect URLs* añade `http://localhost:3000/**` y la de tu dominio.
    Los enlaces de confirmación y de «¿Olvidaste tu contraseña?» solo funcionan hacia esas direcciones.
@@ -161,7 +162,22 @@ src/
 - **Perfil en modo ver/editar**: bloqueado por defecto; «Editar perfil» → «Guardar cambios» / «Cancelar».
   El régimen fiscal del médico se limita a 612 o 626 (RESICO).
 
+- **Lado del paciente (sin cuenta)**: `/` es el directorio de médicos (filtros por especialidad y ciudad);
+  `/medicos/<slug>` es la página de cada médico (biografía, cédula, dirección, horario, precios) con selector
+  de consulta → día → hora; `/medicos/<slug>/agendar` pide nombre, fecha de nacimiento, celular, correo
+  opcional y el consentimiento del [aviso de privacidad](src/app/(public)/privacidad/page.tsx); `/cita/<token>`
+  es el enlace privado del paciente (ver, agregar al calendario, cómo llegar, cancelar).
+  Las reglas viven en la base de datos (`book_appointment` en `20261201000000_online_booking.sql`): horario,
+  anticipación mínima, días hacia adelante, choques con citas y calendarios importados, máximo 3 reservas
+  pendientes por teléfono. Los visitantes solo llaman funciones; no leen tablas.
+- **Ajustes → Página web**: dirección pública, biografía, dirección del consultorio, horario semanal, reglas de
+  reserva y botón Publicar. Las reservas llegan a la agenda como «Reserva online».
+
 ## Decisiones abiertas
+
+- **Aviso de privacidad**: el texto de `/privacidad` es un borrador; revisarlo con un abogado antes de
+  recibir pacientes reales.
+- **Pago en línea al reservar** (Stripe Connect) y **cuentas de paciente** (historial de citas en un solo lugar).
 
 - **Infraestructura de pagos para el marketplace.** Stripe Connect encaja de forma natural con
   muchos médicos, comisiones de plataforma, pagos a médicos y reembolsos por cita. Shopify no

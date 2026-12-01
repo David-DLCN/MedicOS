@@ -10,9 +10,9 @@ import { DEMO_NOW, IS_LIVE } from "@/lib/config";
 import type { ID } from "@/lib/domain/types";
 import { mockSource } from "./mock/source";
 import { supabaseSource } from "./supabase/source";
-import type { DataSource, DateRange, PracticeContext } from "./types";
+import type { DataSource, DateRange, DirectoryFilters, PracticeContext } from "./types";
 
-export type { DateRange, PracticeContext, SelfInvoiceView } from "./types";
+export type { DateRange, DirectoryFilters, PracticeContext, SelfInvoiceView } from "./types";
 
 const source: DataSource = IS_LIVE ? supabaseSource : mockSource;
 
@@ -48,3 +48,9 @@ export const listInvoices = () => source.listInvoices();
 export const listIntegrations = () => source.listIntegrations();
 export const getSelfInvoiceView = (token: string) => source.getSelfInvoiceView(token);
 export const listCalendarEvents = (range: DateRange) => source.listCalendarEvents(range);
+
+// Patient-facing (public) data.
+export const listPublicDoctors = (filters: DirectoryFilters = {}) => source.listPublicDoctors(filters);
+export const getPublicDoctor = (slug: string) => source.getPublicDoctor(slug);
+export const listBusyTimes = (slug: string, range: DateRange) => source.listBusyTimes(slug, range);
+export const getBooking = (token: string) => source.getBooking(token);
