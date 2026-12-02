@@ -61,25 +61,32 @@ fáciles de encontrar.
 - La sección activa siempre se distingue (`aria-current="page"`).
 - Las listas y catálogos siguen convenciones conocidas: por fecha, alfabético, por estado.
 
-## 5. Pocos colores, pocas fuentes
+## 5. Paletas de color, una fuente
 
-**Colores: 4 como máximo, todos fríos y profesionales.**
+Cinco paletas, cada una con una función. Los componentes **nunca** usan los colores directamente: usan
+los tokens semánticos de `src/app/globals.css` (`primary`, `info`, `muted`…) y cada zona del producto
+elige su paleta con `data-palette` en un contenedor.
 
-| # | Color | Token | Uso |
+| Paleta | Tonos (claro → oscuro) | Ambiente | Función en MedicOS |
 | --- | --- | --- | --- |
-| 1 | Verde azulado `#0b6b6b` | `primary` | Marca, acciones, resultados positivos (realizada, cobrado) |
-| 2 | Azul `#2450b8` | `info` | Información, estados confirmados o próximos |
-| 3 | Grises pizarra | `foreground`, `muted`, `subtle`, `border`, `surface` | Texto, superficies, estados neutros |
-| 4 | Rojo `#b42323` | `danger` | **Solo problemas**: inasistencia, pago fallido, cobros vencidos, cifras a la baja |
+| **Aqua** | `#F1FFFD` `#BDF5EF` `#4AD8C6` `#00A3A3` `#005357` | Alerta, receptivo, moderno | Avisos y alertas (`info`) y el logotipo (`brand`) |
+| **Sky** | `#FFFFFF` `#EDF6FF` `#B7D7F0` `#5A9BD5` `#1F3F66` | Minimalista, claro, tranquilizador | Acciones y agenda del médico (`primary` en la app del médico) |
+| **Slate** | `#F7F8FA` `#D9DEE6` `#8C96A6` `#394150` `#0F172A` | Enfocado, técnico, controlado | Neutros de todo el producto: fondos, bordes, texto, paneles |
+| **Lagoon** | `#F3FBFB` `#CDEEEE` `#6FD0CC` `#1A9E9B` `#0C4E4C` | Limpio, nítido, seguro | Documentos imprimibles: recibos e informes (`data-palette="print"`) |
+| **Mint** | `#F6FBF9` `#D7EFE6` `#8FD1BD` `#3F9F86` `#1F4F45` | Fresco, estéril, tranquilizador | Portal del paciente: landing, directorio, reserva, autofactura (`data-palette="patient"`) |
 
-- **Prohibido:** naranja, ámbar, amarillo u otros colores cálidos de acento, y cualquier color
-  fuera de estos tokens (`bg-teal-300`, `#ff…`, etc.).
-- El rojo es la única excepción cálida: es la convención universal para "error" y hace falta
-  para la accesibilidad. Se usa con moderación.
-- **Sin fondos oscuros** en la interfaz. La navegación lateral es clara.
-- Texto oscuro sobre fondo claro, siempre con buen contraste (WCAG AA: 4,5:1 para texto normal).
-- Para distinguir variantes de un mismo color se usa la intensidad o un contorno, no un color
-  nuevo. Por ejemplo, "Por confirmar" es azul con contorno y "Confirmada" es azul relleno.
+Reglas:
+
+- **Contraste (WCAG AA).** El texto y los botones rellenos usan el tono más oscuro de cada paleta. Los
+  tonos medios (`#5A9BD5`, `#3F9F86`, `#00A3A3`, `#1A9E9B`) solo van en gráficos grandes, iconos y bordes:
+  sobre blanco no llegan a 4.5:1. `#8C96A6` es demasiado claro para texto, así que el texto secundario
+  usa mezclas de `#394150` y `#8C96A6` (`muted` 7.9:1, `subtle` 5.7:1).
+- **Rojo** (`#B42323`) es el único color fuera de las paletas y se reserva para errores y problemas
+  (inasistencia, pago fallido, cobros vencidos).
+- **Prohibido:** naranja, ámbar, amarillo y cualquier color escrito a mano en un componente
+  (`bg-teal-300`, `#ff…`).
+- **Sin fondos oscuros** en la interfaz: las secciones destacadas usan el tono claro de la paleta
+  (`primary-soft`) con texto oscuro.
 
 **Fuentes: una sola familia sans-serif** (Inter, cargada con `next/font`).
 

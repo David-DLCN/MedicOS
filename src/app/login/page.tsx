@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               El enlace no es válido o ya caducó. Inicia sesión o pide uno nuevo.
             </p>
           ) : null}
-          <LoginForm next={next} />
+          <LoginForm next={next} initialMode={params.modo === "registro" ? "signup" : "signin"} />
         </section>
       </main>
     </div>

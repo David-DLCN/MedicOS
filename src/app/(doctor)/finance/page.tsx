@@ -83,7 +83,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               title="Ingresos netos por mes"
               description={`${
                 data.seriesMonths < 12 ? `Desde el inicio de tus registros (${data.seriesMonths} meses)` : "Últimos 12 meses"
-              } · el mes en curso aparece en gris.`}
+              } · el mes en curso aparece en azul claro.`}
             />
             <CardContent>
               <RevenueChart data={data.series} />

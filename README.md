@@ -7,7 +7,7 @@ El sistema operativo para médicos independientes y consultorios pequeños.
 > pagos reales, y el prototipo **no** cumple ninguna normativa sanitaria.
 
 > **Diseño:** toda pantalla debe cumplir [`docs/guia-de-diseno.md`](docs/guia-de-diseno.md)
-> (4 colores fríos como máximo, una sola fuente, menú de 5 secciones como máximo, textos breves).
+> (5 paletas con una función cada una, una sola fuente, menú de 5 secciones como máximo, textos breves).
 > Las instrucciones para agentes de código están en [`AGENTS.md`](AGENTS.md).
 
 ## Puesta en marcha

@@ -1,39 +1,107 @@
 @import "tailwindcss";
 
 /*
- * MedicOS design tokens — see docs/guia-de-diseno.md.
+ * MedicOS design tokens — see docs/guia-de-diseno.md (sección 5).
  *
- * Brand palette: four cool colours at most.
- *   1. Primary teal   → brand, actions, positive outcomes (completed, paid).
- *   2. Blue           → information and confirmed / upcoming states.
- *   3. Slate greys    → text, surfaces, borders, neutral states.
- *   4. Red            → reserved for problems only (no-show, failed, overdue).
- * No warm accents (amber/orange/yellow) and no dark backgrounds.
- * Components only use these semantic names, never raw palette colours.
+ * Five palettes, each with one job. Components never use the raw scales:
+ * they use the semantic names below (primary, info, muted…), and each area of
+ * the product picks its palette with data-palette on a wrapper:
+ *
+ *   panel (default) → slate neutrals + sky actions   doctor app: panel, agenda, finance, settings
+ *   patient         → mint actions on mint-50         patient portal: landing, directory, booking forms
+ *   print           → lagoon                          printable documents: receipts, reports (PDF)
+ *   info (always)   → aqua                            alerts and notices
+ *   brand (always)  → aqua                            logo
+ *
+ * Contrast (WCAG AA): text and filled buttons use the darkest shade (900) of
+ * a scale; the 500 shades are only for large graphics, icons and borders.
+ * Slate 400 is too light for text (3:1), so muted / subtle text use mixes of
+ * slate 700 and slate 400. Red is the only colour outside the palettes and is
+ * reserved for errors and problems (no-show, failed payment).
  */
 :root {
-  --background: #f6f7f9;
-  --surface: #ffffff;
-  --surface-muted: #f1f3f6;
-  --foreground: #0f172a;
-  --muted: #5b6577;
-  --subtle: #8a93a3;
-  --border: #e3e6eb;
-  --border-strong: #cfd4dc;
+  /* Aqua — alerta, receptivo, moderno: alerts and notices. */
+  --aqua-50: #f1fffd;
+  --aqua-100: #bdf5ef;
+  --aqua-300: #4ad8c6;
+  --aqua-500: #00a3a3;
+  --aqua-900: #005357;
+  /* Sky — minimalista, claro, tranquilizador: scheduling and doctor actions. */
+  --sky-0: #ffffff;
+  --sky-50: #edf6ff;
+  --sky-100: #b7d7f0;
+  --sky-500: #5a9bd5;
+  --sky-900: #1f3f66;
+  /* Slate — enfocado, técnico, controlado: panels, text, surfaces. */
+  --slate-50: #f7f8fa;
+  --slate-200: #d9dee6;
+  --slate-400: #8c96a6;
+  --slate-700: #394150;
+  --slate-900: #0f172a;
+  /* Lagoon — limpio, nítido, seguro: printable reports. */
+  --lagoon-50: #f3fbfb;
+  --lagoon-100: #cdeeee;
+  --lagoon-300: #6fd0cc;
+  --lagoon-500: #1a9e9b;
+  --lagoon-900: #0c4e4c;
+  /* Mint — fresco, estéril, tranquilizador: patient portal and long forms. */
+  --mint-50: #f6fbf9;
+  --mint-100: #d7efe6;
+  --mint-300: #8fd1bd;
+  --mint-500: #3f9f86;
+  --mint-900: #1f4f45;
 
-  --primary: #0b6b6b;
-  --primary-hover: #095858;
+  /* Semantic tokens: panel (doctor app) by default. */
+  --background: var(--slate-50);
+  --surface: #ffffff;
+  --surface-muted: color-mix(in srgb, var(--slate-50) 55%, var(--slate-200));
+  --foreground: var(--slate-900);
+  --muted: color-mix(in srgb, var(--slate-700) 80%, var(--slate-400));
+  --subtle: color-mix(in srgb, var(--slate-700) 55%, var(--slate-400));
+  --border: color-mix(in srgb, var(--slate-200) 70%, #ffffff);
+  --border-strong: var(--slate-200);
+
+  --primary: var(--sky-900);
+  --primary-hover: color-mix(in srgb, var(--sky-900) 82%, var(--slate-900));
   --primary-foreground: #ffffff;
-  --primary-soft: #e3f1f0;
+  --primary-soft: var(--sky-50);
+  --primary-border: var(--sky-100);
+  --primary-accent: var(--sky-500);
+
+  --info: var(--aqua-900);
+  --info-soft: var(--aqua-50);
+  --info-border: var(--aqua-100);
+  --info-accent: var(--aqua-500);
+
+  --brand: var(--aqua-900);
+  --brand-accent: var(--aqua-300);
 
   --danger: #b42323;
   --danger-soft: #fdeceb;
-  --info: #2450b8;
-  --info-soft: #e9effc;
-  --neutral-soft: #eef0f3;
+  --neutral-soft: color-mix(in srgb, var(--slate-50) 40%, var(--slate-200));
 
-  --chart-1: #0b6b6b;
-  --chart-2: #9fb3c8;
+  --chart-1: var(--sky-900);
+  --chart-2: var(--sky-100);
+}
+
+/* Patient portal: landing, directory, doctor pages, booking, self-invoice. */
+[data-palette="patient"] {
+  --background: var(--mint-50);
+  --primary: var(--mint-900);
+  --primary-hover: color-mix(in srgb, var(--mint-900) 82%, var(--slate-900));
+  --primary-soft: var(--mint-100);
+  --primary-border: var(--mint-300);
+  --primary-accent: var(--mint-500);
+}
+
+/* Printable documents (receipts, reports): white paper, lagoon accents. */
+[data-palette="print"] {
+  --background: #ffffff;
+  --primary: var(--lagoon-900);
+  --primary-hover: color-mix(in srgb, var(--lagoon-900) 82%, var(--slate-900));
+  --primary-soft: var(--lagoon-50);
+  --primary-border: var(--lagoon-100);
+  --primary-accent: var(--lagoon-500);
 }
 
 @theme inline {
@@ -50,11 +118,17 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-border: var(--primary-border);
+  --color-primary-accent: var(--primary-accent);
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-info-accent: var(--info-accent);
+  --color-brand: var(--brand);
+  --color-brand-accent: var(--brand-accent);
   --color-neutral-soft: var(--neutral-soft);
 
   --color-chart-1: var(--chart-1);

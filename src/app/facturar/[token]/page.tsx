@@ -21,7 +21,7 @@ export default async function SelfInvoicePage({ params }: { params: Params }) {
   const invoice = view.invoice;
 
   return (
-    <div className="min-h-dvh bg-background px-4 py-8">
+    <div data-palette="patient" className="min-h-dvh bg-background px-4 py-8">
       <main className="mx-auto max-w-lg">
         <div className="mb-6 flex items-center justify-between">
           <Logo />

@@ -50,7 +50,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
   const issuedAt = transaction.settledAt ?? transaction.createdAt;
 
   return (
-    <div className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
+    <div data-palette="print" className="min-h-dvh bg-background py-6 print:bg-white print:py-0">
       <div className="mx-auto mb-4 flex max-w-3xl items-center justify-between gap-3 px-4 print:hidden">
         <Link
           href={`/appointments/${appointment.id}`}

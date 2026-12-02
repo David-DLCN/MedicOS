@@ -10,8 +10,8 @@ const inputClass =
 
 type Mode = "signin" | "signup" | "reset";
 
-export function LoginForm({ next }: { next: string }) {
-  const [mode, setMode] = useState<Mode>("signin");
+export function LoginForm({ next, initialMode = "signin" }: { next: string; initialMode?: "signin" | "signup" }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   // Controlled so the e-mail survives switching modes and React 19's form reset after an action.
   const [email, setEmail] = useState("");
   const [signInState, signInAction, signingIn] = useActionState<AuthState, FormData>(signIn, {});

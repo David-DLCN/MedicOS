@@ -47,7 +47,7 @@ export function PublishCard({
         }
       />
       <CardContent className="space-y-4">
-        <p className="rounded-lg bg-surface-muted px-3 py-2 font-mono text-sm break-all">{path}</p>
+        <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm font-medium break-all">{path}</p>
         <div className="flex flex-wrap gap-2">
           <a href={path} target="_blank" rel="noreferrer" className={buttonClasses({ variant: "secondary", size: "sm" })}>
             <ExternalLink className="size-4" aria-hidden /> {website.published ? "Ver mi página" : "Vista previa"}

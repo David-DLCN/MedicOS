@@ -76,7 +76,7 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader
             title="Ingresos netos"
-            description="Últimos 6 meses · el mes en curso aparece en gris."
+            description="Últimos 6 meses · el mes en curso aparece en azul claro."
           />
           <CardContent>
             <RevenueChart data={data.revenueSeries} />
