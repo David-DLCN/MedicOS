@@ -13,18 +13,20 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             <Logo />
           </Link>
           <nav aria-label="Principal" className="flex items-center gap-1 text-sm sm:gap-5">
-            {IS_DEMO_DATA ? (
-              <span className="hidden rounded-full border border-info-border bg-info-soft px-2.5 py-1 text-xs font-medium text-info md:inline">
-                Demostración
-              </span>
-            ) : null}
+            {IS_DEMO_DATA ? <span className="hidden text-xs text-subtle md:inline">Demostración</span> : null}
             <Link href="/#medicos" className="hidden font-medium text-muted hover:text-foreground sm:inline">
               Para médicos
             </Link>
             <Link href="/login" className="hidden font-medium text-muted hover:text-foreground sm:inline">
               Entrar
             </Link>
-            <Link href="/medicos" className={buttonClasses({ className: "h-9" })}>
+            <Link
+              href="/medicos"
+              className={buttonClasses({
+                variant: "secondary",
+                className: "h-9",
+              })}
+            >
               Buscar médico
             </Link>
           </nav>

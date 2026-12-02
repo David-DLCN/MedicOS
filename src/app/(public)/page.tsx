@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  BadgeCheck,
-  CalendarCheck2,
-  CalendarClock,
-  Check,
-  FileText,
-  Globe,
-  MapPin,
-  Search,
-  Stethoscope,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, CalendarCheck2, FileText, Globe, Search, Wallet } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 import { DoctorCard } from "@/features/booking/doctor-card";
-import { listPublicDoctors } from "@/lib/data/repository";
+import { getNow, getPublicDoctor, listBusyTimes, listPublicDoctors } from "@/lib/data/repository";
+import { availableDays, type AvailableDay } from "@/lib/domain/availability";
+import type { PublicConsultationType, PublicDoctor, PublicDoctorSummary } from "@/lib/domain/booking";
+import { addDays } from "@/lib/domain/dates";
+import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
+
+/** The hero shows live free times, so render on every request. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: { absolute: "MedicOS · Agenda con tu médico en línea, sin llamadas" },
@@ -23,21 +20,18 @@ export const metadata: Metadata = {
 };
 
 const selectClass =
-  "h-12 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:border-primary focus:outline-2 focus:outline-primary/20";
+  "h-12 w-full rounded-lg border border-border bg-surface px-3 text-sm transition-colors focus:border-primary focus:outline-2 focus:outline-primary/20";
 
 const STEPS = [
   {
-    icon: Search,
     title: "Busca",
     text: "Filtra por especialidad y ciudad. Ves la experiencia del médico, dónde atiende y cuánto cuesta cada consulta.",
   },
   {
-    icon: CalendarClock,
     title: "Elige tu horario",
     text: "Solo aparecen horarios libres de verdad. Escoges el día y la hora que te acomoden, sin llamar.",
   },
   {
-    icon: CalendarCheck2,
     title: "Listo",
     text: "Tu cita queda confirmada al momento. Recibes un enlace para agregarla a tu calendario o cancelarla.",
   },
@@ -89,67 +83,107 @@ const FAQ = [
   },
 ] as const;
 
-/** Illustrative booking card for the hero. Generic on purpose: no real doctor or times. */
-function BookingIllustration() {
-  const days = [
-    ["Lun", "12"],
-    ["Mar", "13"],
-    ["Mié", "14"],
-    ["Jue", "15"],
-    ["Vie", "16"],
-  ];
-  const times = ["09:00", "09:30", "10:30", "12:00", "16:00", "17:30"];
+/** "Monterrey, Saltillo y Chihuahua". Falls back to the region when there are many or none. */
+function placesLabel(cities: string[]) {
+  if (cities.length === 0 || cities.length > 3) return "del norte de México";
+  if (cities.length === 1) return `de ${cities[0]}`;
+  return `de ${cities.slice(0, -1).join(", ")} y ${cities.at(-1)}`;
+}
+
+interface HeroBooking {
+  doctor: PublicDoctor;
+  type: PublicConsultationType;
+  days: AvailableDay[];
+}
+
+/** The first listed doctor with free times: their real page, in small, on the landing. */
+async function heroBooking(candidates: PublicDoctorSummary[]): Promise<HeroBooking | null> {
+  const now = getNow();
+  for (const summary of candidates.slice(0, 3)) {
+    const doctor = await getPublicDoctor(summary.slug);
+    const type = doctor?.consultationTypes[0];
+    if (!doctor || !type) continue;
+    const busy = await listBusyTimes(doctor.slug, {
+      from: now,
+      to: addDays(now, doctor.horizonDays + 2),
+    });
+    const days = availableDays({
+      schedule: doctor.schedule,
+      durationMinutes: type.durationMinutes,
+      busy,
+      now,
+      noticeMinutes: doctor.noticeMinutes,
+      horizonDays: doctor.horizonDays,
+      from: now,
+      days: doctor.horizonDays + 1,
+    })
+      .filter((day) => day.slots.length > 0)
+      .slice(0, 3);
+    if (days.length > 0) return { doctor, type, days };
+  }
+  return null;
+}
+
+/** Next free times of a real doctor. Every time is a link straight to booking it. */
+function HeroPreview({ doctor, type, days }: HeroBooking) {
+  const name = `${doctor.title} ${doctor.fullName}`;
+  const page = `/medicos/${doctor.slug}`;
   return (
-    <div aria-hidden className="relative mx-auto w-full max-w-sm">
-      <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-primary-soft" />
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-[0_12px_40px_-12px_rgba(31,79,69,0.25)]">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Stethoscope className="size-5" />
+    <section
+      aria-label={`Próximos horarios libres de ${name}`}
+      className="rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)]"
+    >
+      <div className="flex items-center gap-3 p-5">
+        <Avatar name={doctor.fullName} size="md" />
+        <div className="min-w-0">
+          <p className="truncate font-medium">{name}</p>
+          <p className="truncate text-sm text-muted">
+            {doctor.specialty} · {doctor.clinic.city}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-baseline justify-between gap-4 border-y border-border bg-surface-muted px-5 py-3 text-sm">
+        <p className="min-w-0">
+          <span className="font-medium">{type.name}</span>
+          <span className="text-muted">
+            {" "}
+            · {type.modality === "video" ? "Videollamada" : "En consultorio"} · {type.durationMinutes} min
           </span>
-          <div>
-            <p className="text-sm font-semibold">Consulta de seguimiento</p>
-            <p className="text-xs text-muted">En consultorio · 30 min</p>
+        </p>
+        <p className="tabular shrink-0 font-medium">{formatMoney(type.price)}</p>
+      </div>
+
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-muted">Próximos horarios libres</p>
+        {days.map((day) => (
+          <div key={day.date.toISOString()} className="grid grid-cols-[5.5rem_1fr] items-start gap-3">
+            <p className="pt-2 text-sm font-medium">
+              {capitalize(formatDate(day.date, "weekday").replace(".", ""))} {formatDate(day.date, "short")}
+            </p>
+            <ul className="grid grid-cols-4 gap-2">
+              {day.slots.slice(0, 4).map((slot) => (
+                <li key={slot.toISOString()}>
+                  <Link
+                    href={`${page}/agendar?tipo=${encodeURIComponent(type.id)}&inicio=${encodeURIComponent(slot.toISOString())}`}
+                    aria-label={`Agendar ${capitalize(formatDate(slot, "long"))} a las ${formatTime(slot)}`}
+                    className="tabular flex h-9 items-center justify-center rounded-lg border border-border text-sm transition-colors hover:border-primary hover:text-primary"
+                  >
+                    {formatTime(slot)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
-          <p className="tabular ml-auto text-sm font-semibold">$900</p>
-        </div>
-        <div className="mt-5 grid grid-cols-5 gap-1.5">
-          {days.map(([day, date], i) => (
-            <div
-              key={day}
-              className={
-                i === 1
-                  ? "rounded-lg bg-primary py-2 text-center text-primary-foreground"
-                  : "rounded-lg border border-border py-2 text-center"
-              }
-            >
-              <p className="text-[10px] uppercase">{day}</p>
-              <p className="tabular text-sm font-semibold">{date}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-1.5">
-          {times.map((time, i) => (
-            <div
-              key={time}
-              className={
-                i === 2
-                  ? "tabular rounded-lg border border-primary bg-primary py-2 text-center text-sm font-medium text-primary-foreground"
-                  : "tabular rounded-lg border border-border py-2 text-center text-sm font-medium"
-              }
-            >
-              {time}
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 rounded-lg bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground">
-          Confirmar cita
-        </div>
+        ))}
       </div>
-      <div className="absolute -right-2 -bottom-5 flex items-center gap-2 rounded-xl border border-info-border bg-info-soft px-3 py-2 text-xs font-medium text-info shadow-sm sm:-right-6">
-        <CalendarCheck2 className="size-4" /> Cita confirmada al momento
+
+      <div className="border-t border-border px-5 py-3">
+        <Link href={page} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+          Ver todos sus horarios <ArrowRight className="size-4" aria-hidden />
+        </Link>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -158,28 +192,25 @@ export default async function LandingPage() {
   const doctors = await listPublicDoctors();
   const specialties = [...new Set(doctors.map((d) => d.specialty))].sort((a, b) => a.localeCompare(b, "es"));
   const cities = [...new Set(doctors.map((d) => d.city))].sort((a, b) => a.localeCompare(b, "es"));
-  const bySpecialty = specialties
-    .map((name) => ({ name, count: doctors.filter((d) => d.specialty === name).length }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
+  const prices = doctors.flatMap((d) => (d.minPrice ? [d.minPrice] : []));
+  const lowest = prices.length > 0 ? prices.reduce((a, b) => (b.amount < a.amount ? b : a)) : null;
   const featured = doctors.slice(0, 3);
+  const preview = await heroBooking(doctors);
 
   return (
-    <div className="space-y-20 pb-8 sm:space-y-28">
-      {/* Hero */}
-      <section className="grid items-center gap-12 pt-4 lg:grid-cols-[1.15fr_1fr] lg:pt-10">
+    <div className="pb-8">
+      {/* Hero: fills the first screen */}
+      <section className="grid items-center gap-12 py-8 lg:min-h-[calc(100dvh-8rem)] lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-primary-border bg-surface px-3 py-1 text-xs font-medium text-primary">
-            <MapPin className="size-3.5" aria-hidden /> Médicos del norte de México
-          </p>
-          <h1 className="mt-5 text-4xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl">
-            Tu cita con el médico, sin llamadas ni esperas
+          <h1 className="text-4xl leading-[1.1] font-medium tracking-tight text-balance sm:text-5xl">
+            Agenda con médicos {placesLabel(cities)}
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">
-            Encuentra especialistas cerca de ti, conoce el precio de la consulta antes de ir y agenda en el horario que te
-            acomode. Gratis para pacientes.
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+            Ves el precio de la consulta y los horarios libres antes de reservar.{" "}
+            {lowest ? `Consultas desde ${formatMoney(lowest)}, sin` : "Sin"} cuenta y sin pagar por agendar.
           </p>
 
-          <form action="/medicos" role="search" className="mt-8 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+          <form action="/medicos" role="search" className="mt-10 max-w-xl">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
               <label>
                 <span className="sr-only">Especialidad</span>
@@ -204,156 +235,165 @@ export default async function LandingPage() {
               </button>
             </div>
           </form>
-
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-            {["Precio final antes de agendar", "Confirmación al momento", "Cancelas en línea"].map((item) => (
-              <li key={item} className="flex items-center gap-1.5">
-                <Check className="size-4 text-primary" aria-hidden /> {item}
-              </li>
-            ))}
-          </ul>
         </div>
 
-        <BookingIllustration />
+        {preview ? <HeroPreview {...preview} /> : null}
       </section>
 
-      {/* How it works */}
-      <section aria-labelledby="como-funciona">
-        <h2 id="como-funciona" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Agenda en tres pasos
-        </h2>
-        <ol className="mt-8 grid gap-4 md:grid-cols-3">
-          {STEPS.map(({ icon: Icon, title, text }, index) => (
-            <li key={title} className="rounded-2xl border border-border bg-surface p-6">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="tabular text-sm font-medium text-subtle">Paso {index + 1}</span>
-              </div>
-              <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Specialties and doctors (only real, published data) */}
-      {featured.length > 0 ? (
-        <section aria-labelledby="medicos-destacados">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 id="medicos-destacados" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Médicos que puedes agendar hoy
-              </h2>
-              <p className="mt-2 text-muted">
-                {doctors.length === 1 ? "1 médico publicado" : `${doctors.length} médicos publicados`} con precios y
-                horarios en línea.
-              </p>
-            </div>
-            <Link href="/medicos" className="text-sm font-medium text-primary hover:underline">
-              Ver todos los médicos →
-            </Link>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2">
-            {bySpecialty.map(({ name, count }) => (
-              <Link
-                key={name}
-                href={`/medicos?especialidad=${encodeURIComponent(name)}`}
-                className="rounded-full border border-border bg-surface px-3.5 py-1.5 text-sm transition-colors hover:border-primary hover:text-primary"
-              >
-                {name} <span className="tabular text-subtle">{count}</span>
-              </Link>
-            ))}
-          </div>
-
-          <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((doctor) => (
-              <li key={doctor.slug}>
-                <DoctorCard doctor={doctor} />
+      <div className="space-y-24 sm:space-y-32">
+        {/* How it works */}
+        <section aria-labelledby="como-funciona">
+          <h2 id="como-funciona" className="text-2xl font-medium tracking-tight sm:text-3xl">
+            Agenda en tres pasos
+          </h2>
+          <ol className="mt-8 grid gap-8 border-t border-border pt-8 md:grid-cols-3 md:gap-12">
+            {STEPS.map(({ title, text }, index) => (
+              <li key={title}>
+                <p className="tabular text-sm text-subtle">{index + 1}</p>
+                <h3 className="mt-2 text-lg font-medium">{title}</h3>
+                <p className="mt-2 leading-relaxed text-muted">{text}</p>
               </li>
             ))}
-          </ul>
+          </ol>
         </section>
-      ) : null}
 
-      {/* For doctors */}
-      <section
-        id="medicos"
-        aria-labelledby="para-medicos"
-        className="scroll-mt-24 rounded-3xl border border-primary-border bg-surface p-6 sm:p-10"
-      >
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.3fr]">
-          <div>
-            <p className="text-sm font-semibold text-primary">Para médicos y consultorios</p>
-            <h2 id="para-medicos" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Tu consultorio en línea, sin instalar nada
-            </h2>
-            <p className="mt-4 text-muted">
-              MedicOS es una plataforma web: entras desde la computadora o el celular y todo está ahí. Tu página, tu
-              agenda, tus pacientes y tus cobros, conectados.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/login?modo=registro" className={buttonClasses({ className: "h-11 px-5" })}>
-                Crear mi cuenta
-              </Link>
-              <Link href="/login" className={buttonClasses({ variant: "secondary", className: "h-11 px-5" })}>
-                Ya tengo cuenta
+        {/* Specialties and doctors (only real, published data) */}
+        {featured.length > 0 ? (
+          <section aria-labelledby="medicos-destacados">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="medicos-destacados" className="text-2xl font-medium tracking-tight sm:text-3xl">
+                  Médicos que puedes agendar hoy
+                </h2>
+                <p className="mt-2 text-muted">
+                  {doctors.length === 1 ? "1 médico publicado" : `${doctors.length} médicos publicados`} con precios y
+                  horarios en línea
+                </p>
+              </div>
+              <Link
+                href="/medicos"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              >
+                Ver todos los médicos <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
-          </div>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {DOCTOR_FEATURES.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="rounded-2xl bg-background p-5">
-                <Icon className="size-5 text-primary" aria-hidden />
-                <h3 className="mt-3 font-semibold">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
 
-      {/* FAQ */}
-      <section aria-labelledby="preguntas" className="mx-auto max-w-3xl">
-        <h2 id="preguntas" className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">
-          Preguntas frecuentes
-        </h2>
-        <div className="mt-8 divide-y divide-border rounded-2xl border border-border bg-surface">
-          {FAQ.map(({ q, a }) => (
-            <details key={q} className="group px-5 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
-                {q}
-                <span className="text-xl leading-none text-subtle transition-transform group-open:rotate-45" aria-hidden>
-                  +
-                </span>
-              </summary>
-              <p className="mt-2 text-sm leading-relaxed text-muted">
-                {a}
-                {q.includes("datos") ? (
-                  <>
-                    {" "}
-                    <Link href="/privacidad" className="text-primary hover:underline">
-                      Leer el aviso
-                    </Link>
-                  </>
-                ) : null}
+            <nav aria-label="Especialidades" className="mt-6 flex flex-wrap gap-2">
+              {specialties.map((name) => (
+                <Link
+                  key={name}
+                  href={`/medicos?especialidad=${encodeURIComponent(name)}`}
+                  className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-muted transition-colors hover:border-primary-border hover:text-foreground"
+                >
+                  {name}
+                </Link>
+              ))}
+            </nav>
+
+            <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {featured.map((doctor) => (
+                <li key={doctor.slug}>
+                  <DoctorCard doctor={doctor} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* For doctors */}
+        <section
+          id="medicos"
+          aria-labelledby="para-medicos"
+          className="scroll-mt-24 rounded-2xl border border-border bg-surface p-6 sm:p-10"
+        >
+          <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
+            <div>
+              <p className="text-sm text-muted">Para médicos y consultorios</p>
+              <h2 id="para-medicos" className="mt-2 text-2xl font-medium tracking-tight sm:text-3xl">
+                Tu consultorio en línea, sin instalar nada
+              </h2>
+              <p className="mt-4 leading-relaxed text-muted">
+                MedicOS es una plataforma web: entras desde la computadora o el celular y todo está ahí. Tu página, tu
+                agenda, tus pacientes y tus cobros, conectados.
               </p>
-            </details>
-          ))}
-        </div>
-      </section>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/login?modo=registro" className={buttonClasses({ className: "h-11 px-5" })}>
+                  Crear mi cuenta
+                </Link>
+                <Link
+                  href="/login"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    className: "h-11 px-5",
+                  })}
+                >
+                  Ya tengo cuenta
+                </Link>
+              </div>
+            </div>
+            <ul className="divide-y divide-border">
+              {DOCTOR_FEATURES.map(({ icon: Icon, title, text }) => (
+                <li key={title} className="grid grid-cols-[1.25rem_1fr] gap-x-4 py-5 first:pt-0 last:pb-0">
+                  <Icon className="mt-0.5 size-5 text-muted" strokeWidth={1.5} aria-hidden />
+                  <div>
+                    <h3 className="font-medium">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
-      {/* Closing call to action */}
-      <section className="rounded-3xl border border-primary-border bg-primary-soft px-6 py-12 text-center sm:px-10">
-        <BadgeCheck className="mx-auto size-8 text-primary" aria-hidden />
-        <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Tu próxima consulta, en dos minutos</h2>
-        <p className="mx-auto mt-3 max-w-lg text-muted">Sin llamadas, sin esperar a que te contesten.</p>
-        <Link href="/medicos" className={buttonClasses({ className: "mt-6 h-12 px-6 text-base" })}>
-          Buscar médico
-        </Link>
-      </section>
+        {/* FAQ */}
+        <section aria-labelledby="preguntas" className="mx-auto max-w-3xl">
+          <h2 id="preguntas" className="text-2xl font-medium tracking-tight sm:text-3xl">
+            Preguntas frecuentes
+          </h2>
+          <div className="mt-8 divide-y divide-border border-y border-border">
+            {FAQ.map(({ q, a }) => (
+              <details key={q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span
+                    className="text-xl leading-none text-subtle transition-transform duration-200 ease-out group-open:rotate-45"
+                    aria-hidden
+                  >
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+                  {a}
+                  {q.includes("datos") ? (
+                    <>
+                      {" "}
+                      <Link href="/privacidad" className="text-primary hover:underline">
+                        Leer el aviso
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* Closing call to action */}
+        <section className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-primary-soft px-6 py-10 sm:flex-row sm:items-center sm:px-10">
+          <div>
+            <h2 className="text-2xl font-medium tracking-tight sm:text-3xl">Agenda tu próxima consulta</h2>
+            <p className="mt-2 text-muted">Gratis para pacientes. Pagas la consulta en el consultorio.</p>
+          </div>
+          <Link
+            href="/medicos"
+            className={buttonClasses({
+              className: "h-12 shrink-0 px-6 text-base",
+            })}
+          >
+            Buscar médico
+          </Link>
+        </section>
+      </div>
     </div>
   );
 }

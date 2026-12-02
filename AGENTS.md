@@ -7,9 +7,12 @@ MedicOS es un SaaS para médicos independientes. Hoy es un prototipo: un panel d
 
 Cumple **`docs/guia-de-diseno.md`** en toda pantalla nueva o modificada. En resumen:
 
-- Máximo **4 colores**, todos de los tokens de `src/app/globals.css`: `primary` (verde
-  azulado), `info` (azul), grises y `danger` (rojo, **solo para problemas**). Nada de naranja,
-  ámbar ni amarillo, ni colores escritos a mano.
+- Colores **solo** de los tokens de `src/app/globals.css`: 5 paletas con su función (panel en
+  azul cielo y pizarra, pacientes en menta con `data-palette="patient"`, reportes en laguna con
+  `data-palette="print"`, aqua para avisos y marca) y `danger` (rojo, **solo para problemas**).
+  Nada de naranja, ámbar ni amarillo, ni colores escritos a mano. Detalle en la guía, sección 5.
+- El color de acento va solo en la acción principal de cada pantalla; nada de pastillas,
+  sombras de color, manchas decorativas ni tarjetas flotantes (revisión Unslop, `unslop/`).
 - **Sin fondos oscuros.** Texto oscuro sobre fondo claro con buen contraste.
 - **Una sola fuente** sans-serif (Inter). Sin `font-mono` ni `font-serif`.
 - Menú principal con **5 secciones como máximo**, nombres de una o dos palabras. Lo
