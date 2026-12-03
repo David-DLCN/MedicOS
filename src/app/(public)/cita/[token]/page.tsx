@@ -47,7 +47,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
           <CheckCircle2 className="mt-1 size-6 shrink-0 text-primary" aria-hidden />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {isNew ? `¡Listo, ${booking.patientFirstName}! Tu cita está agendada` : `Tu cita, ${booking.patientFirstName}`}
+              {isNew
+                ? `¡Listo, ${booking.patientFirstName}! Tu cita está agendada`
+                : `Tu cita, ${booking.patientFirstName}`}
             </h1>
             <p className="mt-1 text-muted">
               {booking.status === "confirmed"
@@ -139,7 +141,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
         <p className="mt-2 text-right text-xs text-muted">Para cancelar a estas alturas, llama al consultorio.</p>
       ) : upcoming ? (
         <p className="mt-2 text-right text-xs text-muted">
-          Puedes cancelar en línea hasta el {formatDate(booking.cancelUntil, "short")} a las {formatTime(booking.cancelUntil)}.
+          Puedes cancelar en línea hasta el {formatDate(booking.cancelUntil, "short")} a las{" "}
+          {formatTime(booking.cancelUntil)}.
         </p>
       ) : null}
     </div>

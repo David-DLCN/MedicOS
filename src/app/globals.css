@@ -137,6 +137,18 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Tailwind v4 dropped the hand cursor on buttons: anything you can press shows it again. */
+button:not(:disabled),
+[role="button"],
+summary,
+select:not(:disabled),
+label:has(> input[type="radio"]:not(:disabled)),
+label:has(> input[type="checkbox"]:not(:disabled)),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled) {
+  cursor: pointer;
+}
+
 /* Keep anchors and focused fields clear of the sticky header (WCAG 2.4.11). */
 html {
   scroll-padding-top: 5rem;

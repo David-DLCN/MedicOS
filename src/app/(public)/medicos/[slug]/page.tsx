@@ -8,6 +8,9 @@ import { ScheduleSummary } from "@/features/booking/schedule-summary";
 import { getNow, getPublicDoctor, listBusyTimes } from "@/lib/data/repository";
 import { addDays } from "@/lib/domain/dates";
 import { fullAddress } from "@/lib/domain/booking";
+import { JsonLd } from "@/components/seo/json-ld";
+import { directoryPath } from "@/lib/seo/directory";
+import { breadcrumbJsonLd, physicianJsonLd } from "@/lib/seo/structured-data";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -20,6 +23,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: `${name} · ${doctor.specialty} en ${doctor.clinic.city}`,
     description: doctor.bio.slice(0, 160) || `Agenda en línea con ${name}, ${doctor.specialty}.`,
     robots: doctor.published ? undefined : { index: false },
+    alternates: { canonical: `/medicos/${doctor.slug}` },
+    openGraph: { type: "profile", title: name, url: `/medicos/${doctor.slug}` },
   };
 }
 
@@ -48,6 +53,18 @@ export default async function DoctorPublicPage({
 
   return (
     <>
+      {doctor.published ? (
+        <JsonLd
+          data={[
+            physicianJsonLd(doctor),
+            breadcrumbJsonLd([
+              { name: "Inicio", path: "/" },
+              { name: doctor.specialty, path: directoryPath({ specialty: doctor.specialty }) },
+              { name, path: `/medicos/${doctor.slug}` },
+            ]),
+          ]}
+        />
+      ) : null}
       {doctor.published ? null : (
         <p className="mb-4 rounded-lg bg-info-soft px-4 py-3 text-sm text-info">
           Vista previa: solo tú ves esta página. Publícala en Ajustes → Página web.
@@ -84,7 +101,12 @@ export default async function DoctorPublicPage({
                   {doctor.clinic.address ? (
                     <>
                       {" · "}
-                      <a href={mapsUrl(where)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      <a
+                        href={mapsUrl(where)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-primary hover:underline"
+                      >
                         Cómo llegar
                       </a>
                     </>

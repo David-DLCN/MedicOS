@@ -38,3 +38,15 @@ export const DEMO_NOW = new Date("2026-11-09T12:30:00Z");
 
 /** Whether the app is currently showing fictional demo data. */
 export const IS_DEMO_DATA = !IS_LIVE;
+
+/**
+ * Public address of the site, for canonical links, the sitemap and link previews.
+ * Set NEXT_PUBLIC_SITE_URL when the site goes online (e.g. https://medicos.example).
+ */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+
+/**
+ * Search engines may index the site only with real data at a public address.
+ * The demo (fictional doctors) and localhost are never indexed.
+ */
+export const INDEXABLE = IS_LIVE && !/localhost|127\.0\.0\.1/.test(SITE_URL);

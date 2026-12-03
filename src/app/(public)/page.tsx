@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarCheck2, FileText, Globe, Search, Wallet } from "lucide-react";
+import { ArrowRight, CalendarCheck2, FileText, Globe, MapPin, Search, Wallet } from "lucide-react";
+import { JsonLd } from "@/components/seo/json-ld";
+import { directoryPath } from "@/lib/seo/directory";
+import { faqJsonLd, websiteJsonLd } from "@/lib/seo/structured-data";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 import { DoctorCard } from "@/features/booking/doctor-card";
@@ -17,7 +20,17 @@ export const metadata: Metadata = {
   title: { absolute: "MedicOS · Agenda con tu médico en línea, sin llamadas" },
   description:
     "Encuentra médicos en el norte de México, compara precios reales y agenda en el horario que te acomode. Gratis para pacientes.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "MedicOS · Agenda con tu médico en línea, sin llamadas",
+    description: "Ves el precio de la consulta y los horarios libres antes de reservar. Gratis para pacientes.",
+    url: "/",
+  },
 };
+
+/** Specialty and city links: look pressable, tint on hover. */
+const chipClass =
+  "inline-flex h-10 items-center rounded-lg border border-border bg-surface px-4 text-sm font-medium shadow-sm transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary";
 
 const selectClass =
   "h-12 w-full rounded-lg border border-border bg-surface px-3 text-sm transition-colors focus:border-primary focus:outline-2 focus:outline-primary/20";
@@ -167,7 +180,7 @@ function HeroPreview({ doctor, type, days }: HeroBooking) {
                   <Link
                     href={`${page}/agendar?tipo=${encodeURIComponent(type.id)}&inicio=${encodeURIComponent(slot.toISOString())}`}
                     aria-label={`Agendar ${capitalize(formatDate(slot, "long"))} a las ${formatTime(slot)}`}
-                    className="tabular flex h-10 items-center justify-center rounded-lg border border-border text-sm transition-colors hover:border-primary hover:text-primary"
+                    className="tabular flex h-10 items-center justify-center rounded-lg border border-primary-border bg-primary-soft text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
                   >
                     {formatTime(slot)}
                   </Link>
@@ -198,10 +211,13 @@ export default async function LandingPage() {
   const prices = doctors.flatMap((d) => (d.minPrice ? [d.minPrice] : []));
   const lowest = prices.length > 0 ? prices.reduce((a, b) => (b.amount < a.amount ? b : a)) : null;
   const featured = doctors.slice(0, 3);
+  const count = (key: "specialty" | "city", value: string) => doctors.filter((d) => d[key] === value).length;
+  const popular = [...specialties].sort((a, b) => count("specialty", b) - count("specialty", a)).slice(0, 6);
   const preview = await heroBooking(doctors);
 
   return (
     <div className="pb-8">
+      <JsonLd data={[websiteJsonLd(), faqJsonLd(FAQ)]} />
       {/* Hero: fills the first screen */}
       <section className="grid items-center gap-12 py-8 lg:min-h-[calc(100dvh-8rem)] lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div>
@@ -238,6 +254,21 @@ export default async function LandingPage() {
               </button>
             </div>
           </form>
+
+          {popular.length > 0 ? (
+            <nav aria-label="Especialidades más buscadas" className="mt-6 max-w-xl">
+              <p className="text-sm text-muted">O elige una especialidad</p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {popular.map((name) => (
+                  <li key={name}>
+                    <Link href={directoryPath({ specialty: name })} className={chipClass}>
+                      {name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
         </div>
 
         {preview ? <HeroPreview {...preview} /> : null}
@@ -283,11 +314,7 @@ export default async function LandingPage() {
 
             <nav aria-label="Especialidades" className="mt-6 flex flex-wrap gap-2">
               {specialties.map((name) => (
-                <Link
-                  key={name}
-                  href={`/medicos?especialidad=${encodeURIComponent(name)}`}
-                  className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-muted transition-colors hover:border-primary-border hover:text-foreground"
-                >
+                <Link key={name} href={directoryPath({ specialty: name })} className={chipClass}>
                   {name}
                 </Link>
               ))}
@@ -299,6 +326,41 @@ export default async function LandingPage() {
                   <DoctorCard doctor={doctor} />
                 </li>
               ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {/* Cities: one crawlable page per city */}
+        {cities.length > 0 ? (
+          <section aria-labelledby="ciudades">
+            <h2 id="ciudades" className="text-2xl font-medium tracking-tight sm:text-3xl">
+              Busca por ciudad
+            </h2>
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {cities.map((city) => {
+                const total = count("city", city);
+                return (
+                  <li key={city}>
+                    <Link
+                      href={directoryPath({ city })}
+                      className="group flex h-full items-center gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm transition-[border-color,box-shadow] hover:border-primary-border hover:shadow-md"
+                    >
+                      <MapPin
+                        className="size-5 shrink-0 text-muted group-hover:text-primary"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium group-hover:text-primary">Médicos en {city}</span>
+                        <span className="block text-sm text-muted">
+                          {total === 1 ? "1 médico" : `${total} médicos`} con citas en línea
+                        </span>
+                      </span>
+                      <ArrowRight className="size-4 shrink-0 text-muted group-hover:text-primary" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}

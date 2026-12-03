@@ -12,15 +12,17 @@ export default function PrivacyPage() {
     <article className="mx-auto max-w-2xl space-y-5 text-sm leading-relaxed">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Aviso de privacidad</h1>
-        <p className="mt-1 text-muted">Para pacientes que agendan una cita en línea. Última actualización: diciembre de 2026.</p>
+        <p className="mt-1 text-muted">
+          Para pacientes que agendan una cita en línea. Última actualización: diciembre de 2026.
+        </p>
       </header>
 
       <section>
         <h2 className="font-semibold">¿Quién es responsable de tus datos?</h2>
         <p className="mt-1">
-          El médico con quien agendas tu cita es el responsable del tratamiento de tus datos personales. Su nombre y
-          su consultorio aparecen en su página y en la confirmación de tu cita. MedicOS es la plataforma que usa el
-          médico para su agenda: trata tus datos solo por cuenta e instrucciones del médico, como encargado.
+          El médico con quien agendas tu cita es el responsable del tratamiento de tus datos personales. Su nombre y su
+          consultorio aparecen en su página y en la confirmación de tu cita. MedicOS es la plataforma que usa el médico
+          para su agenda: trata tus datos solo por cuenta e instrucciones del médico, como encargado.
         </p>
       </section>
 

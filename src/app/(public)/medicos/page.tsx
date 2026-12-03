@@ -4,17 +4,31 @@ import { SearchX } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DoctorCard } from "@/features/booking/doctor-card";
+import { JsonLd } from "@/components/seo/json-ld";
 import { listPublicDoctors } from "@/lib/data/repository";
-
-export const metadata: Metadata = {
-  title: "Buscar médico",
-  description: "Médicos del norte de México con precios claros y citas en línea, sin llamadas.",
-};
+import { directoryPath, directoryTitle } from "@/lib/seo/directory";
+import { breadcrumbJsonLd } from "@/lib/seo/structured-data";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function first(value: string | string[] | undefined) {
   return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+/** Each specialty and city gets its own title, description and canonical address. */
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const params = await searchParams;
+  const filters = { specialty: first(params.especialidad), city: first(params.ciudad) };
+  const title = directoryTitle(filters);
+  const what = filters.specialty ? `${filters.specialty.toLowerCase()}` : "médicos";
+  const where = filters.city ? `en ${filters.city}` : "en el norte de México";
+  const description = `Encuentra ${what} ${where}, compara precios de consulta y agenda en línea en un horario libre, sin llamadas.`;
+  return {
+    title: filters.specialty && !filters.city ? `${title} en el norte de México` : title,
+    description,
+    alternates: { canonical: directoryPath(filters) },
+    openGraph: { title, description, url: directoryPath(filters) },
+  };
 }
 
 const selectClass =
@@ -34,7 +48,16 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
   return (
     <>
       <section className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Buscar médico</h1>
+        <JsonLd
+          data={breadcrumbJsonLd([
+            { name: "Inicio", path: "/" },
+            { name: "Buscar médico", path: "/medicos" },
+            ...(specialty || city
+              ? [{ name: directoryTitle({ specialty, city }), path: directoryPath({ specialty, city }) }]
+              : []),
+          ])}
+        />
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{directoryTitle({ specialty, city })}</h1>
         <p className="mt-2 text-muted">Precios claros, horarios reales y tu cita confirmada al momento.</p>
 
         <form className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]" role="search">
