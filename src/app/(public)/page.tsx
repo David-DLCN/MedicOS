@@ -167,7 +167,7 @@ function HeroPreview({ doctor, type, days }: HeroBooking) {
                   <Link
                     href={`${page}/agendar?tipo=${encodeURIComponent(type.id)}&inicio=${encodeURIComponent(slot.toISOString())}`}
                     aria-label={`Agendar ${capitalize(formatDate(slot, "long"))} a las ${formatTime(slot)}`}
-                    className="tabular flex h-9 items-center justify-center rounded-lg border border-border text-sm transition-colors hover:border-primary hover:text-primary"
+                    className="tabular flex h-10 items-center justify-center rounded-lg border border-border text-sm transition-colors hover:border-primary hover:text-primary"
                   >
                     {formatTime(slot)}
                   </Link>
@@ -178,8 +178,11 @@ function HeroPreview({ doctor, type, days }: HeroBooking) {
         ))}
       </div>
 
-      <div className="border-t border-border px-5 py-3">
-        <Link href={page} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <div className="border-t border-border px-5 py-1">
+        <Link
+          href={page}
+          className="inline-flex h-10 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
           Ver todos sus horarios <ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>
@@ -272,7 +275,7 @@ export default async function LandingPage() {
               </div>
               <Link
                 href="/medicos"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                className="inline-flex h-10 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
               >
                 Ver todos los médicos <ArrowRight className="size-4" aria-hidden />
               </Link>
@@ -352,8 +355,8 @@ export default async function LandingPage() {
           </h2>
           <div className="mt-8 divide-y divide-border border-y border-border">
             {FAQ.map(({ q, a }) => (
-              <details key={q} className="group py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+              <details key={q} className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
                   {q}
                   <span
                     className="text-xl leading-none text-subtle transition-transform duration-200 ease-out group-open:rotate-45"
@@ -362,7 +365,7 @@ export default async function LandingPage() {
                     +
                   </span>
                 </summary>
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+                <p className="-mt-2 max-w-2xl pb-4 text-sm leading-relaxed text-muted">
                   {a}
                   {q.includes("datos") ? (
                     <>

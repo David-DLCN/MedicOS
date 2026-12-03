@@ -118,6 +118,21 @@ Reglas:
 - Los datos se actualizan solos: los avisos del panel se generan a partir de la actividad y
   nunca se escriben a mano.
 
+## 9. Accesible y fácil de tocar
+
+Revisado con las reglas de UI/UX Pro Max (accesibilidad, toque y formularios). Ninguna
+recomendación de estilo de esa skill (degradados, neumorfismo, glassmorphism) sustituye a esta guía.
+
+- **Todo lo que se toca mide al menos 40 px de alto** (botones, horarios, enlaces sueltos como
+  «Ver todos»), con 8 px entre uno y otro. Un enlace dentro de un párrafo queda exento.
+- **Texto de 12 px como mínimo**, también en calendarios y etiquetas pequeñas.
+- **Cada campo tiene su etiqueta** ligada con `htmlFor`/`id`, nunca solo un placeholder. El
+  error va debajo del campo, unido con `aria-describedby`, y marca el campo con `aria-invalid`.
+- **Si un envío falla, el foco va al primer campo con error**, además del aviso general.
+- **El foco se ve siempre** y el encabezado fijo no lo tapa (`scroll-padding-top` en `html`).
+- **Se respeta «reducir movimiento»** del sistema: sin animaciones para quien lo pida.
+- **Contraste**: texto normal 4.5:1 como mínimo; el color nunca es la única señal.
+
 ---
 
 ## Lista de comprobación antes de terminar una pantalla
@@ -130,3 +145,4 @@ Reglas:
 - [ ] ¿Espacio suficiente y nada amontonado?
 - [ ] ¿Iconos SVG, y ninguna imagen sin optimizar?
 - [ ] ¿Funciona en móvil (390 px) sin scroll horizontal?
+- [ ] ¿Todo lo que se toca mide 40 px o más y cada campo tiene su etiqueta y su error ligados?

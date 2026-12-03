@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,13 @@ import { bookAppointment, type BookingFormState } from "./actions";
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border bg-surface px-3 text-base sm:text-sm focus:border-primary focus:outline-2 focus:outline-primary/20";
 
+interface FieldProps {
+  id: string;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
+}
+
+/** Label, control, then the error (or a hint) tied to the control for screen readers. */
 function Field({
   label,
   hint,
@@ -19,16 +26,28 @@ function Field({
   label: string;
   hint?: string;
   error?: string;
-  children: React.ReactNode;
+  children: (props: FieldProps) => React.ReactNode;
 }) {
+  const id = useId();
+  const noteId = `${id}-note`;
   return (
-    <div className="block text-sm font-medium">
-      {label}
-      {children}
+    <div className="text-sm">
+      <label htmlFor={id} className="block font-medium">
+        {label}
+      </label>
+      {children({
+        id,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": error || hint ? noteId : undefined,
+      })}
       {error ? (
-        <span className="mt-1 block text-xs font-normal text-danger">{error}</span>
+        <span id={noteId} className="mt-1 block text-xs text-danger">
+          {error}
+        </span>
       ) : hint ? (
-        <span className="mt-1 block text-xs font-normal text-subtle">{hint}</span>
+        <span id={noteId} className="mt-1 block text-xs text-subtle">
+          {hint}
+        </span>
       ) : null}
     </div>
   );
@@ -59,52 +78,77 @@ export function BookingForm({
   const birthDate = useField();
   const email = useField();
   const [consent, setConsent] = useState(false);
+  const consentNote = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // After a failed submit, take the patient to the first field to fix.
+  useEffect(() => {
+    if (!state.error) return;
+    const target =
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      formRef.current?.querySelector<HTMLElement>('[role="alert"]');
+    target?.focus();
+  }, [state]);
 
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form ref={formRef} action={action} noValidate className="space-y-4">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="typeId" value={typeId} />
       <input type="hidden" name="startsAt" value={startsAt} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nombre(s)" error={errors.firstName}>
-          <input
-            name="firstName"
-            autoComplete="given-name"
-            {...firstName}
-            className={cn(inputClass, errors.firstName ? "border-danger" : "border-border")}
-          />
+          {(field) => (
+            <input
+              {...field}
+              name="firstName"
+              autoComplete="given-name"
+              {...firstName}
+              className={cn(inputClass, errors.firstName ? "border-danger" : "border-border")}
+            />
+          )}
         </Field>
         <Field label="Apellidos" error={errors.lastName}>
-          <input
-            name="lastName"
-            autoComplete="family-name"
-            {...lastName}
-            className={cn(inputClass, errors.lastName ? "border-danger" : "border-border")}
-          />
+          {(field) => (
+            <input
+              {...field}
+              name="lastName"
+              autoComplete="family-name"
+              {...lastName}
+              className={cn(inputClass, errors.lastName ? "border-danger" : "border-border")}
+            />
+          )}
         </Field>
         <Field label="Fecha de nacimiento" hint="De quien va a la consulta." error={errors.birthDate}>
-          <input
-            name="birthDate"
-            type="date"
-            min="1900-01-01"
-            max={today}
-            autoComplete="bday"
-            {...birthDate}
-            className={cn(inputClass, errors.birthDate ? "border-danger" : "border-border")}
-          />
+          {(field) => (
+            <input
+              {...field}
+              name="birthDate"
+              type="date"
+              min="1900-01-01"
+              max={today}
+              autoComplete="bday"
+              {...birthDate}
+              className={cn(inputClass, errors.birthDate ? "border-danger" : "border-border")}
+            />
+          )}
         </Field>
         <Field label="Celular" hint="Para confirmar y recordarte tu cita." error={errors.phone}>
-          <PhoneInput name="phone" invalid={!!errors.phone} />
+          {(field) => (
+            <PhoneInput name="phone" id={field.id} describedBy={field["aria-describedby"]} invalid={!!errors.phone} />
+          )}
         </Field>
         <Field label="Correo (opcional)" error={errors.email}>
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            {...email}
-            className={cn(inputClass, errors.email ? "border-danger" : "border-border")}
-          />
+          {(field) => (
+            <input
+              {...field}
+              name="email"
+              type="email"
+              autoComplete="email"
+              {...email}
+              className={cn(inputClass, errors.email ? "border-danger" : "border-border")}
+            />
+          )}
         </Field>
       </div>
 
@@ -115,6 +159,8 @@ export function BookingForm({
             name="consent"
             checked={consent}
             onChange={(event) => setConsent(event.target.checked)}
+            aria-invalid={errors.consent ? true : undefined}
+            aria-describedby={errors.consent ? consentNote : undefined}
             className="mt-0.5 size-4 shrink-0 accent-primary"
           />
           <span>
@@ -125,11 +171,15 @@ export function BookingForm({
             y autorizo que el médico use estos datos para atender y recordarme mi cita.
           </span>
         </label>
-        {errors.consent ? <p className="mt-1 text-xs text-danger">{errors.consent}</p> : null}
+        {errors.consent ? (
+          <p id={consentNote} className="mt-1 text-xs text-danger">
+            {errors.consent}
+          </p>
+        ) : null}
       </div>
 
       {state.error ? (
-        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+        <div role="alert" tabIndex={-1} className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {state.error}
           {state.slotTaken ? (
             <>

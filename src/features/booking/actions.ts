@@ -65,7 +65,7 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
   if (firstName.length < 2) fields.firstName = "Escribe tu nombre.";
   if (lastName.length < 2) fields.lastName = "Escribe tus apellidos.";
   if (!validBirthDate(birthDate, new Date())) fields.birthDate = "Revisa tu fecha de nacimiento.";
-  if (!phone) fields.phone = "10 dígitos, con lada.";
+  if (!phone) fields.phone = "Escribe un celular de 10 dígitos.";
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Ese correo no es válido.";
   if (!consent) fields.consent = "Necesitamos tu autorización para agendar.";
   if (Object.keys(fields).length > 0) return { error: "Revisa los datos marcados.", fields };

@@ -41,17 +41,17 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             <Logo />
             <p className="mt-2 max-w-xs text-muted">Agenda médica en línea para el norte de México.</p>
           </div>
-          <nav aria-label="Pie de página" className="grid grid-cols-2 gap-x-10 gap-y-2 text-muted">
-            <Link href="/medicos" className="hover:text-foreground">
+          <nav aria-label="Pie de página" className="grid grid-cols-2 gap-x-10 text-muted">
+            <Link href="/medicos" className="py-2 hover:text-foreground">
               Buscar médico
             </Link>
-            <Link href="/#medicos" className="hover:text-foreground">
+            <Link href="/#medicos" className="py-2 hover:text-foreground">
               Para médicos
             </Link>
-            <Link href="/login" className="hover:text-foreground">
+            <Link href="/login" className="py-2 hover:text-foreground">
               Entrar
             </Link>
-            <Link href="/privacidad" className="hover:text-foreground">
+            <Link href="/privacidad" className="py-2 hover:text-foreground">
               Aviso de privacidad
             </Link>
           </nav>

@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -30,10 +31,13 @@ export default async function BookPage({ params, searchParams }: { params: Param
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href={`/medicos/${doctor.slug}?tipo=${encodeURIComponent(type.id)}`} className="text-sm text-primary hover:underline">
-        ← Cambiar horario
+      <Link
+        href={`/medicos/${doctor.slug}?tipo=${encodeURIComponent(type.id)}`}
+        className="-ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Cambiar horario
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight">Confirma tu cita</h1>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight">Confirma tu cita</h1>
 
       <Card className="mt-4">
         <CardContent className="space-y-2 pt-5 text-sm">
@@ -43,8 +47,8 @@ export default async function BookPage({ params, searchParams }: { params: Param
           <p className="flex items-center gap-2">
             <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
             <span>
-              {capitalize(formatDate(starts, "long"))} · <span className="tabular font-medium">{formatTime(starts)}</span>{" "}
-              ({type.durationMinutes} min)
+              {capitalize(formatDate(starts, "long"))} ·{" "}
+              <span className="tabular font-medium">{formatTime(starts)}</span> ({type.durationMinutes} min)
             </span>
           </p>
           <p className="flex items-start gap-2 text-muted">
@@ -70,7 +74,12 @@ export default async function BookPage({ params, searchParams }: { params: Param
       <Card className="mt-4">
         <CardContent className="pt-5">
           <h2 className="mb-4 font-semibold">Tus datos</h2>
-          <BookingForm slug={doctor.slug} typeId={type.id} startsAt={starts.toISOString()} today={toISODate(getNow())} />
+          <BookingForm
+            slug={doctor.slug}
+            typeId={type.id}
+            startsAt={starts.toISOString()}
+            today={toISODate(getNow())}
+          />
         </CardContent>
       </Card>
     </div>

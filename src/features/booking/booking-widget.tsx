@@ -60,7 +60,10 @@ export function BookingWidget({
         : [],
     [type, schedule, busy, now, noticeMinutes, horizonDays],
   );
-  const firstOpen = Math.max(0, days.findIndex((day) => day.slots.length > 0));
+  const firstOpen = Math.max(
+    0,
+    days.findIndex((day) => day.slots.length > 0),
+  );
   const [selected, setSelected] = useState<{ typeId: string; day: number } | null>(null);
   const dayIndex = selected?.typeId === typeId ? selected.day : firstOpen;
   const [page, setPage] = useState<{ typeId: string; page: number } | null>(null);
@@ -132,7 +135,7 @@ export function BookingWidget({
               aria-label="Semana anterior"
               disabled={pageIndex === 0}
               onClick={() => setPage({ typeId, page: pageIndex - 1 })}
-              className={buttonClasses({ variant: "ghost", size: "sm", className: "px-2" })}
+              className={buttonClasses({ variant: "ghost", size: "sm", className: "size-10 px-0" })}
             >
               <ChevronLeft className="size-4" aria-hidden />
             </button>
@@ -141,7 +144,7 @@ export function BookingWidget({
               aria-label="Semana siguiente"
               disabled={(pageIndex + 1) * DAYS_PER_PAGE >= days.length}
               onClick={() => setPage({ typeId, page: pageIndex + 1 })}
-              className={buttonClasses({ variant: "ghost", size: "sm", className: "px-2" })}
+              className={buttonClasses({ variant: "ghost", size: "sm", className: "size-10 px-0" })}
             >
               <ChevronRight className="size-4" aria-hidden />
             </button>
@@ -174,9 +177,9 @@ export function BookingWidget({
                       : "border-transparent text-subtle",
                 )}
               >
-                <span className="text-[11px] uppercase">{formatDate(d.date, "weekday").replace(".", "")}</span>
+                <span className="text-xs">{formatDate(d.date, "weekday").replace(".", "")}</span>
                 <span className="tabular text-base font-semibold">{formatDate(d.date, "day")}</span>
-                <span className="text-[10px]">{formatDate(d.date, "month").replace(".", "")}</span>
+                <span className="text-xs">{formatDate(d.date, "month").replace(".", "")}</span>
               </button>
             );
           })}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatMxPhone, phoneDigits } from "@/lib/domain/phone";
 
@@ -11,13 +11,20 @@ export function PhoneInput({
   invalid = false,
   required = false,
   disabled = false,
+  id,
+  describedBy,
 }: {
   name: string;
   defaultValue?: string;
   invalid?: boolean;
   required?: boolean;
   disabled?: boolean;
+  /** Lets a surrounding <label htmlFor> name the field. */
+  id?: string;
+  /** Extra ids (field hint or error) read after the label. */
+  describedBy?: string;
 }) {
+  const hintId = useId();
   const [digits, setDigits] = useState(phoneDigits(defaultValue).slice(0, 10));
   const complete = digits.length === 10;
   return (
@@ -38,13 +45,20 @@ export function PhoneInput({
           value={complete ? formatMxPhone(digits) : digits}
           onChange={(event) => setDigits(phoneDigits(event.target.value).slice(0, 10))}
           placeholder="81 1234 5678"
+          id={id}
           aria-invalid={invalid || undefined}
+          aria-describedby={[describedBy, hintId].filter(Boolean).join(" ")}
           className="h-full w-full rounded-r-lg bg-transparent px-3 text-sm outline-none"
         />
       </div>
       <input type="hidden" name={name} value={digits} />
-      <span className={cn("mt-1 block text-xs", digits.length > 0 && !complete ? "text-danger" : "text-subtle")}>
-        {digits.length > 0 && !complete ? `Faltan ${10 - digits.length} dígitos (son 10 con lada).` : "10 dígitos, con lada."}
+      <span
+        id={hintId}
+        className={cn("mt-1 block text-xs", digits.length > 0 && !complete ? "text-danger" : "text-subtle")}
+      >
+        {digits.length > 0 && !complete
+          ? `Faltan ${10 - digits.length} dígitos (son 10 con lada).`
+          : "10 dígitos, con lada."}
       </span>
     </div>
   );
