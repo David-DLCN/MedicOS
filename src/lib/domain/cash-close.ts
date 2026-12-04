@@ -3,6 +3,7 @@
  * payment method, reconciled against the consultations performed that day.
  */
 import { addDays, isWithin, startOfDay } from "./dates";
+import type { TimeZone } from "./time-zones";
 import type { Appointment, PaymentMethod, Transaction } from "./types";
 
 export const METHOD_ORDER: PaymentMethod[] = ["cash", "card", "transfer", "apple_pay"];
@@ -23,9 +24,14 @@ export interface CashClose {
   pendingFromDay: Transaction[];
 }
 
-export function cashClose(day: Date, transactions: Transaction[], appointments: Appointment[]): CashClose {
-  const from = startOfDay(day);
-  const to = addDays(from, 1);
+export function cashClose(
+  day: Date,
+  transactions: Transaction[],
+  appointments: Appointment[],
+  timeZone: TimeZone,
+): CashClose {
+  const from = startOfDay(day, timeZone);
+  const to = addDays(from, 1, timeZone);
 
   const collected = transactions
     .filter((txn) => txn.status === "paid" && isWithin(txn.settledAt, from, to))

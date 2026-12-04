@@ -55,8 +55,8 @@ describe("normalizeSchedule", () => {
   });
   // BUG conocido (solicitud a `dominio`): el filtro compara con el rango anterior de la lista
   // ordenada, no con el último conservado, así que un rango contenido en otro deja pasar uno
-  // posterior que sí se traslapa. Cuando se corrija, cambiar `it.fails` por `it`.
-  it.fails("no deja pasar rangos que se traslapan con un rango previo descartado o contenido", () => {
+  // posterior que sí se traslapa.
+  it("no deja pasar rangos que se traslapan con un rango previo descartado o contenido", () => {
     const result = normalizeSchedule({ "3": [["09:00", "18:00"], ["10:00", "11:00"], ["17:00", "19:00"]] });
     expect(result["3"]).toEqual([["09:00", "18:00"]]);
   });

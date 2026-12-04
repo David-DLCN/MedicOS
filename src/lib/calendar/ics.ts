@@ -3,12 +3,14 @@
  * Apple Calendar and returns concrete event occurrences in a time window.
  *
  * - Time zones: events with a TZID use the VTIMEZONE in the file; UTC times
- *   ("Z") are exact; "floating" times (no zone) are read as clinic wall time.
+ *   ("Z") are exact; "floating" times (no zone) are read as clinic wall time (in the clinic's time zone).
  * - All-day events cover the whole clinic day(s).
  * - Recurring events (RRULE) are expanded, honouring EXDATE and moved
  *   occurrences (RECURRENCE-ID overrides).
  */
 import ICAL from "ical.js";
+import { addDays, fromWallClock } from "@/lib/domain/dates";
+import type { TimeZone } from "@/lib/domain/time-zones";
 
 export interface IcsEvent {
   /** UID of the event in the source calendar (same for every occurrence). */
@@ -29,21 +31,22 @@ export interface IcsParseResult {
 
 export class IcsError extends Error {}
 
-const MINUTE = 60_000;
-
 /** Converts an ICAL.Time to a real instant, reading floating/all-day values as clinic wall time. */
-function toInstant(time: ICAL.Time, utcOffsetMinutes: number) {
+function toInstant(time: ICAL.Time, timeZone: TimeZone) {
   const floating = time.isDate || !time.zone || time.zone.tzid === "floating";
   if (!floating) return time.toJSDate();
-  const wall = Date.UTC(time.year, time.month - 1, time.day, time.isDate ? 0 : time.hour, time.isDate ? 0 : time.minute, time.isDate ? 0 : time.second);
-  return new Date(wall - utcOffsetMinutes * MINUTE);
+  const instant = fromWallClock(
+    { year: time.year, month: time.month, day: time.day, hour: time.isDate ? 0 : time.hour, minute: time.isDate ? 0 : time.minute },
+    timeZone,
+  );
+  return time.isDate ? instant : new Date(instant.getTime() + time.second * 1000);
 }
 
 export function parseIcs(
   text: string,
-  options: { from: Date; to: Date; utcOffsetMinutes: number; maxEvents?: number },
+  options: { from: Date; to: Date; timeZone: TimeZone; maxEvents?: number },
 ): IcsParseResult {
-  const { from, to, utcOffsetMinutes, maxEvents = 3000 } = options;
+  const { from, to, timeZone, maxEvents = 3000 } = options;
   let root: ICAL.Component;
   try {
     root = new ICAL.Component(ICAL.parse(text));
@@ -81,8 +84,8 @@ export function parseIcs(
   let truncated = false;
 
   const push = (event: ICAL.Event, start: ICAL.Time, end: ICAL.Time | null) => {
-    const startsAt = toInstant(start, utcOffsetMinutes);
-    let endsAt = end ? toInstant(end, utcOffsetMinutes) : new Date(startsAt.getTime() + (start.isDate ? 24 * 60 : 0) * MINUTE);
+    const startsAt = toInstant(start, timeZone);
+    let endsAt = end ? toInstant(end, timeZone) : start.isDate ? addDays(startsAt, 1, timeZone) : startsAt;
     if (endsAt < startsAt) endsAt = startsAt;
     if (endsAt <= from || startsAt >= to) {
       skipped += 1;
@@ -113,9 +116,9 @@ export function parseIcs(
     let guard = 0;
     for (let next = iterator.next(); next; next = iterator.next()) {
       if (++guard > 20_000) break; // runaway rule protection
-      if (toInstant(next, utcOffsetMinutes) >= to) break;
+      if (toInstant(next, timeZone) >= to) break;
       const details = event.getOccurrenceDetails(next);
-      if (toInstant(details.endDate, utcOffsetMinutes) <= from) continue;
+      if (toInstant(details.endDate, timeZone) <= from) continue;
       push(details.item, details.startDate, details.endDate);
       if (truncated) break;
     }

@@ -3,6 +3,7 @@
  * transactions; every figure on screen is derived here (see AGENTS.md).
  */
 import { addDays, addMonths, isWithin, startOfDay, startOfMonth } from "./dates";
+import type { TimeZone } from "./time-zones";
 import { monthToDateRanges, type PeriodComparison } from "./metrics";
 import type { ConsultationType, ID, PaymentMethod, PaymentStatus, Transaction } from "./types";
 
@@ -23,24 +24,24 @@ export interface PeriodRanges {
 }
 
 /** Current window and the equivalent previous window to compare against. */
-export function periodRanges(period: FinancePeriod, now: Date): PeriodRanges {
+export function periodRanges(period: FinancePeriod, now: Date, timeZone: TimeZone): PeriodRanges {
   if (period === "last_month") {
-    const from = addMonths(startOfMonth(now), -1);
+    const from = addMonths(startOfMonth(now, timeZone), -1, timeZone);
     return {
-      current: { from, to: startOfMonth(now) },
-      previous: { from: addMonths(from, -1), to: from },
+      current: { from, to: startOfMonth(now, timeZone) },
+      previous: { from: addMonths(from, -1, timeZone), to: from },
     };
   }
   if (period === "90d") {
     const to = now;
-    const from = addDays(startOfDay(now), -89);
+    const from = addDays(startOfDay(now, timeZone), -89, timeZone);
     const length = to.getTime() - from.getTime();
     return {
       current: { from, to },
       previous: { from: new Date(from.getTime() - length), to: from },
     };
   }
-  return monthToDateRanges(now);
+  return monthToDateRanges(now, timeZone);
 }
 
 /** Date that places a transaction in time: when money moved, or when it was registered. */

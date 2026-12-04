@@ -1,7 +1,8 @@
 import { APP_CONFIG } from "@/lib/config";
+import { intlTimeZone, type TimeZone } from "@/lib/domain/time-zones";
 import type { Money } from "@/lib/domain/types";
 
-const { locale, timeZone } = APP_CONFIG;
+const { locale } = APP_CONFIG;
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 const compactCurrencyFormatters = new Map<string, Intl.NumberFormat>();
@@ -55,31 +56,34 @@ export function formatShare(ratio: number) {
   return shareFormatter.format(ratio);
 }
 
-const dateFormatters = {
-  short: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }),
-  day: new Intl.DateTimeFormat(locale, { day: "numeric", timeZone }),
-  medium: new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone,
-  }),
-  long: new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone }),
-  weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone }),
-  month: new Intl.DateTimeFormat(locale, { month: "short", timeZone }),
-  monthYear: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone }),
-  time: new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone,
-  }),
-};
+const dateFormats = {
+  short: { day: "numeric", month: "short" },
+  day: { day: "numeric" },
+  medium: { day: "numeric", month: "short", year: "numeric" },
+  long: { dateStyle: "full" },
+  weekday: { weekday: "short" },
+  month: { month: "short" },
+  monthYear: { month: "long", year: "numeric" },
+  time: { hour: "2-digit", minute: "2-digit", hour12: false },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
 
-export type DateFormat = keyof typeof dateFormatters;
+export type DateFormat = keyof typeof dateFormats;
 
-export function formatDate(value: string | Date, format: DateFormat = "medium") {
-  return dateFormatters[format].format(typeof value === "string" ? new Date(value) : value);
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(format: DateFormat, timeZone: TimeZone) {
+  const key = `${timeZone}|${format}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...dateFormats[format], timeZone: intlTimeZone(timeZone) });
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Format an instant on the clock of `timeZone` (the clinic's zone; "UTC" in the demo). */
+export function formatDate(value: string | Date, format: DateFormat, timeZone: TimeZone) {
+  return dateFormatter(format, timeZone).format(typeof value === "string" ? new Date(value) : value);
 }
 
 const calendarDateFormatter = new Intl.DateTimeFormat(locale, {
@@ -93,8 +97,8 @@ export function formatCalendarDate(isoDate: string) {
   return calendarDateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-export function formatTime(value: string | Date) {
-  return formatDate(value, "time");
+export function formatTime(value: string | Date, timeZone: TimeZone) {
+  return formatDate(value, "time", timeZone);
 }
 
 /** Capitalise the first letter (Spanish month / weekday names are lowercase). */
