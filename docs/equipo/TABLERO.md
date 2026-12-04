@@ -9,7 +9,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
 |---|---|---|---|---|---|---|
 | T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo. Plan: ADR 001 y `entregas/T-001-arquitecto.md` | dominio | backend-supabase, frontend | — | P0 | en curso |
-| T-001.1 | Migración: `check` de zonas permitidas, zona en funciones públicas y en `create_my_practice` | backend-supabase | seguridad | — | P0 | pendiente |
+| T-001.1 | Migración: `check` de zonas permitidas, zona en funciones públicas y en `create_my_practice` | backend-supabase | seguridad | — | P0 | en revisión |
 | T-001.2 | `time-zones.ts`, nueva API de `dates.ts`, `format.ts`, `ics.ts` y dominio con zona explícita | dominio | qa | — | P0 | en revisión |
 | T-001.3 | Fuentes de datos, tipos y server actions con `timeZone` | backend-supabase | — | T-001.1, T-001.2 | P0 | pendiente |
 | T-001.4 | Páginas, componentes y cargadores con `timeZone` | frontend | — | T-001.2 | P0 | pendiente |
