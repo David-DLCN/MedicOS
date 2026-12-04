@@ -1,0 +1,40 @@
+# Tablero de tareas
+
+Estados: `pendiente` · `en curso` · `bloqueada` · `en revisión` · `hecha`.
+Prioridad: **P0** bloquea el lanzamiento público · **P1** antes de cobrar · **P2** después.
+El agente que toma una tarea cambia su estado aquí; el líder técnico la marca `hecha`.
+
+## Fase 1 · Cerrar la puerta (días 1–30)
+
+| ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
+|---|---|---|---|---|---|---|
+| T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo | dominio | backend-supabase, frontend | — | P0 | pendiente |
+| T-002 | Endurecer la reserva pública contra abuso (verificación del teléfono, captcha, límites) | backend-supabase | integraciones, seguridad | T-013 para el envío del código | P0 | pendiente |
+| T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
+| T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | pendiente |
+| T-005 | Pruebas de RLS con dos consultorios contra Supabase local | qa | backend-supabase | T-004 | P0 | pendiente |
+| T-006 | GitHub Actions: tsc, lint, build y pruebas en cada push | qa | — | T-004 | P0 | pendiente |
+| T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | pendiente |
+| T-008 | Monitoreo de errores | seguridad | — | Cuenta de Sentry (dueño del producto) | P0 | bloqueada |
+| T-009 | Bitácora de acceso a pacientes y expedientes | backend-supabase | seguridad | — | P0 | pendiente |
+| T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
+| T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
+
+## Fase 2 · Piloto con 10 médicos (días 31–60)
+
+| ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
+|---|---|---|---|---|---|---|
+| T-012 | Pasada de accesibilidad al panel del médico (etiquetas, controles de 44 px) | frontend | — | — | P1 | pendiente |
+| T-013 | Recordatorios y confirmación por WhatsApp Business | integraciones | backend-supabase | Cuenta de WhatsApp Business (dueño del producto) | P1 | bloqueada |
+| T-014 | Documentos del expediente en Supabase Storage con políticas por consultorio | backend-supabase | seguridad | — | P1 | pendiente |
+| T-015 | Métodos de pago reales en finanzas (efectivo, tarjeta, SPEI, aseguradora) | dominio | frontend | — | P2 | pendiente |
+
+## Fase 3 · Empezar a cobrar (días 61–90)
+
+| ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
+|---|---|---|---|---|---|---|
+| T-016 | Integrar un PAC y autofactura CFDI 4.0 para el paciente | integraciones | backend-supabase, seguridad | Cuenta del PAC (dueño del producto) | P1 | bloqueada |
+| T-017 | Planes y cobro recurrente (Perfil, Consultorio, Clínica) | integraciones | backend-supabase, frontend | Cuenta de pagos (dueño del producto) | P1 | bloqueada |
+| T-018 | URLs limpias por ciudad y especialidad (`/monterrey/cardiologos`) | seo | frontend | — | P1 | pendiente |
+| T-019 | Texto propio en páginas de especialidad y ciudad | seo | — | T-018 | P2 | pendiente |
+| T-020 | Decidir la certificación NOM-024 (ADR) | arquitecto | seguridad | — | P2 | pendiente |
