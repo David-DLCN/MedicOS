@@ -8,10 +8,15 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 
 | ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
 |---|---|---|---|---|---|---|
-| T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo | dominio | backend-supabase, frontend | — | P0 | pendiente |
+| T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo. Plan: ADR 001 y `entregas/T-001-arquitecto.md` | dominio | backend-supabase, frontend | — | P0 | en curso |
+| T-001.1 | Migración: `check` de zonas permitidas, zona en funciones públicas y en `create_my_practice` | backend-supabase | seguridad | — | P0 | pendiente |
+| T-001.2 | `time-zones.ts`, nueva API de `dates.ts`, `format.ts`, `ics.ts` y dominio con zona explícita | dominio | qa | — | P0 | pendiente |
+| T-001.3 | Fuentes de datos, tipos y server actions con `timeZone` | backend-supabase | — | T-001.1, T-001.2 | P0 | pendiente |
+| T-001.4 | Páginas, componentes y cargadores con `timeZone` | frontend | — | T-001.2 | P0 | pendiente |
+| T-001.5 | Pruebas de fechas en horario de verano y de la migración | qa | dominio | T-004, T-001.2 a T-001.4 | P0 | pendiente |
 | T-002 | Endurecer la reserva pública contra abuso (verificación del teléfono, captcha, límites) | backend-supabase | integraciones, seguridad | T-013 para el envío del código | P0 | pendiente |
 | T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
-| T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | pendiente |
+| T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | en curso |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local | qa | backend-supabase | T-004 | P0 | pendiente |
 | T-006 | GitHub Actions: tsc, lint, build y pruebas en cada push | qa | — | T-004 | P0 | pendiente |
 | T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | pendiente |
