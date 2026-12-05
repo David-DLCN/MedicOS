@@ -15,15 +15,6 @@ export const APP_CONFIG = {
   locale: "es-MX",
   /** Default currency. */
   currency: "MXN",
-  /**
-   * Clinic time zone. The demo renders everything in UTC so its fictional data
-   * never shifts; live data uses the clinic's real time zone. Monterrey has no
-   * daylight-saving time since 2022, so a fixed offset is exact. Per-clinic
-   * time zones will come from the clinic record.
-   */
-  timeZone: IS_LIVE ? "America/Monterrey" : "UTC",
-  /** Fixed UTC offset of `timeZone`, used by the calendar helpers in lib/domain/dates.ts. */
-  utcOffsetMinutes: IS_LIVE ? -360 : 0,
 } as const;
 
 /**

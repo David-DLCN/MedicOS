@@ -5,6 +5,7 @@
  * hard-coded in a component. The same functions will work unchanged on data
  * coming from the real backend.
  */
+import type { TimeZone } from "./time-zones";
 import type { Appointment, AppointmentStatus, Patient, Transaction } from "./types";
 import { addDays, addMonths, isSameDay, isWithin, startOfDay, startOfMonth } from "./dates";
 
@@ -44,10 +45,10 @@ export function newPatientsBetween(patients: Patient[], from: Date, to: Date) {
  * Month-to-date vs. the same number of days of the previous month, so a
  * partial month is never compared with a full one.
  */
-export function monthToDateRanges(now: Date) {
-  const currentFrom = startOfMonth(now);
+export function monthToDateRanges(now: Date, timeZone: TimeZone) {
+  const currentFrom = startOfMonth(now, timeZone);
   const elapsed = now.getTime() - currentFrom.getTime();
-  const previousFrom = addMonths(currentFrom, -1);
+  const previousFrom = addMonths(currentFrom, -1, timeZone);
   return {
     current: { from: currentFrom, to: now },
     previous: { from: previousFrom, to: new Date(previousFrom.getTime() + elapsed) },
@@ -64,14 +65,15 @@ export interface OverviewMetrics {
 
 export function overviewMetrics(input: {
   now: Date;
+  timeZone: TimeZone;
   patients: Patient[];
   appointments: Appointment[];
   transactions: Transaction[];
 }): OverviewMetrics {
-  const { now, patients, appointments, transactions } = input;
-  const { current, previous } = monthToDateRanges(now);
+  const { now, patients, appointments, transactions, timeZone } = input;
+  const { current, previous } = monthToDateRanges(now, timeZone);
 
-  const activeSince = addDays(now, -90);
+  const activeSince = addDays(now, -90, timeZone);
   const activePatients = new Set(
     appointments
       .filter((apt) => apt.status === "completed" && isWithin(apt.startsAt, activeSince, now))
@@ -111,14 +113,14 @@ export interface MonthlyPoint {
 }
 
 export function monthlySeries(
-  input: { now: Date; appointments: Appointment[]; transactions: Transaction[] },
+  input: { now: Date; timeZone: TimeZone; appointments: Appointment[]; transactions: Transaction[] },
   months = 6,
 ): MonthlyPoint[] {
-  const { now, appointments, transactions } = input;
-  const thisMonth = startOfMonth(now);
+  const { now, timeZone, appointments, transactions } = input;
+  const thisMonth = startOfMonth(now, timeZone);
   return Array.from({ length: months }, (_, index) => {
-    const from = addMonths(thisMonth, index - (months - 1));
-    const to = index === months - 1 ? now : addMonths(from, 1);
+    const from = addMonths(thisMonth, index - (months - 1), timeZone);
+    const to = index === months - 1 ? now : addMonths(from, 1, timeZone);
     return {
       month: from.toISOString(),
       revenue: revenueBetween(transactions, from, to),
@@ -137,9 +139,9 @@ export function upcomingAppointments(appointments: Appointment[], now: Date, lim
     .slice(0, limit);
 }
 
-export function appointmentsOnDay(appointments: Appointment[], day: Date) {
+export function appointmentsOnDay(appointments: Appointment[], day: Date, timeZone: TimeZone) {
   return appointments
-    .filter((apt) => isSameDay(new Date(apt.startsAt), day))
+    .filter((apt) => isSameDay(new Date(apt.startsAt), day, timeZone))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
@@ -178,15 +180,16 @@ export interface OperationalAlert {
 
 export function operationalAlerts(input: {
   now: Date;
+  timeZone: TimeZone;
   appointments: Appointment[];
   transactions: Transaction[];
 }): OperationalAlert[] {
-  const { now, appointments, transactions } = input;
+  const { now, timeZone, appointments, transactions } = input;
   const alerts: OperationalAlert[] = [];
 
   const unconfirmedSoon = appointments.filter(
     (apt) =>
-      apt.status === "scheduled" && isWithin(apt.startsAt, now, addDays(startOfDay(now), 3)),
+      apt.status === "scheduled" && isWithin(apt.startsAt, now, addDays(startOfDay(now, timeZone), 3, timeZone)),
   ).length;
   if (unconfirmedSoon > 0) {
     alerts.push({
@@ -199,7 +202,7 @@ export function operationalAlerts(input: {
   }
 
   const overdue = transactions.filter(
-    (txn) => txn.status === "pending" && Date.parse(txn.createdAt) < addDays(now, -7).getTime(),
+    (txn) => txn.status === "pending" && Date.parse(txn.createdAt) < addDays(now, -7, timeZone).getTime(),
   );
   if (overdue.length > 0) {
     alerts.push({
@@ -211,7 +214,7 @@ export function operationalAlerts(input: {
     });
   }
 
-  const weekAgo = addDays(now, -7);
+  const weekAgo = addDays(now, -7, timeZone);
   const noShows = appointments.filter(
     (apt) => apt.status === "no_show" && isWithin(apt.startsAt, weekAgo, now),
   ).length;

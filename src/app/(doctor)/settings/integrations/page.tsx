@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DoctoraliaCard } from "@/features/settings/doctoralia-card";
 import { INTEGRATION_CATEGORY } from "@/features/settings/labels";
-import { getNow, listAppointments, listIntegrations } from "@/lib/data/repository";
+import { getNow, getPracticeContext, listAppointments, listIntegrations } from "@/lib/data/repository";
 import { addDays, startOfDay } from "@/lib/domain/dates";
 import type { IntegrationCategory } from "@/lib/domain/types";
 
@@ -21,9 +21,10 @@ const CATEGORY_ORDER: IntegrationCategory[] = ["payments", "scheduling", "commun
 
 export default async function IntegrationsSettingsPage() {
   const now = getNow();
+  const { clinic } = await getPracticeContext();
   const [integrations, recent] = await Promise.all([
     listIntegrations(),
-    listAppointments({ from: addDays(startOfDay(now), -89), to: now }),
+    listAppointments({ from: addDays(startOfDay(now, clinic.timeZone), -89, clinic.timeZone), to: now }),
   ]);
   const fromDoctoralia = recent.filter((apt) => apt.channel === "doctoralia").length;
 

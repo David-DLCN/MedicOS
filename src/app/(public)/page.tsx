@@ -118,7 +118,7 @@ async function heroBooking(candidates: PublicDoctorSummary[]): Promise<HeroBooki
     if (!doctor || !type) continue;
     const busy = await listBusyTimes(doctor.slug, {
       from: now,
-      to: addDays(now, doctor.horizonDays + 2),
+      to: addDays(now, doctor.horizonDays + 2, doctor.clinic.timeZone),
     });
     const days = availableDays({
       schedule: doctor.schedule,
@@ -129,6 +129,7 @@ async function heroBooking(candidates: PublicDoctorSummary[]): Promise<HeroBooki
       horizonDays: doctor.horizonDays,
       from: now,
       days: doctor.horizonDays + 1,
+      timeZone: doctor.clinic.timeZone,
     })
       .filter((day) => day.slots.length > 0)
       .slice(0, 3);
@@ -141,6 +142,7 @@ async function heroBooking(candidates: PublicDoctorSummary[]): Promise<HeroBooki
 function HeroPreview({ doctor, type, days }: HeroBooking) {
   const name = `${doctor.title} ${doctor.fullName}`;
   const page = `/medicos/${doctor.slug}`;
+  const timeZone = doctor.clinic.timeZone;
   return (
     <section
       aria-label={`Próximos horarios libres de ${name}`}
@@ -170,19 +172,19 @@ function HeroPreview({ doctor, type, days }: HeroBooking) {
       <div className="space-y-4 p-5">
         <p className="text-sm text-muted">Próximos horarios libres</p>
         {days.map((day) => (
-          <div key={day.date.toISOString()} className="grid grid-cols-[5.5rem_1fr] items-start gap-3">
+          <div key={day.isoDate} className="grid grid-cols-[5.5rem_1fr] items-start gap-3">
             <p className="pt-2 text-sm font-medium">
-              {capitalize(formatDate(day.date, "weekday").replace(".", ""))} {formatDate(day.date, "short")}
+              {capitalize(formatDate(day.date, "weekday", timeZone).replace(".", ""))} {formatDate(day.date, "short", timeZone)}
             </p>
             <ul className="grid grid-cols-4 gap-2">
               {day.slots.slice(0, 4).map((slot) => (
                 <li key={slot.toISOString()}>
                   <Link
                     href={`${page}/agendar?tipo=${encodeURIComponent(type.id)}&inicio=${encodeURIComponent(slot.toISOString())}`}
-                    aria-label={`Agendar ${capitalize(formatDate(slot, "long"))} a las ${formatTime(slot)}`}
+                    aria-label={`Agendar ${capitalize(formatDate(slot, "long", timeZone))} a las ${formatTime(slot, timeZone)}`}
                     className="tabular flex h-10 items-center justify-center rounded-lg border border-primary-border bg-primary-soft text-sm font-medium text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
                   >
-                    {formatTime(slot)}
+                    {formatTime(slot, timeZone)}
                   </Link>
                 </li>
               ))}

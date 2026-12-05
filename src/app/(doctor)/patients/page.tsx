@@ -49,10 +49,10 @@ export default async function PatientsPage({ searchParams }: { searchParams: Sea
           <Card>
             <CardContent className="pt-2">
               <div className="md:hidden">
-                <PatientCards rows={data.rows} now={data.now} />
+                <PatientCards rows={data.rows} now={data.now} timeZone={data.timeZone} />
               </div>
               <div className="hidden md:block">
-                <PatientTable rows={data.rows} now={data.now} />
+                <PatientTable rows={data.rows} now={data.now} timeZone={data.timeZone} />
               </div>
               <Pagination
                 page={data.page}

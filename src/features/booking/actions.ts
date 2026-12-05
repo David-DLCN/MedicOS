@@ -101,7 +101,9 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
     if (!doctor || !type) return { error: BOOKING_ERRORS.type_not_found };
     const now = getNow();
     const starts = new Date(startsAt);
-    const busy = await listBusyTimes(slug, { from: now, to: addDays(now, doctor.horizonDays + 1) });
+    // Same clinic calendar the widget used to offer the slot.
+    const timeZone = doctor.clinic.timeZone;
+    const busy = await listBusyTimes(slug, { from: now, to: addDays(now, doctor.horizonDays + 1, timeZone) });
     const [day] = availableDays({
       schedule: doctor.schedule,
       durationMinutes: type.durationMinutes,
@@ -111,6 +113,7 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
       horizonDays: doctor.horizonDays,
       from: starts,
       days: 1,
+      timeZone,
     });
     if (!day?.slots.some((slot) => slot.getTime() === starts.getTime())) {
       return { error: BOOKING_ERRORS.slot_taken, slotTaken: true };

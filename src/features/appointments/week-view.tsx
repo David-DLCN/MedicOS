@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { capitalize, formatDate, formatTime } from "@/lib/format";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { cn } from "@/lib/utils";
 import type { AgendaDay } from "./get-appointments-data";
 import { agendaHref } from "./agenda-toolbar";
@@ -16,18 +17,18 @@ const STATUS_BORDER = {
 } as const;
 
 /** Seven columns on large screens, stacked days on small ones. */
-export function WeekView({ days }: { days: AgendaDay[] }) {
+export function WeekView({ days, timeZone }: { days: AgendaDay[]; timeZone: TimeZone }) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-7">
       {days.map((day) => (
         <Card key={day.date.toISOString()} className={cn("flex flex-col", day.isToday && "ring-2 ring-primary/40")}>
           <Link
-            href={agendaHref(day.date, "day")}
+            href={agendaHref(day.date, "day", timeZone)}
             className="flex items-baseline justify-between border-b border-border px-3 py-2.5 hover:bg-surface-muted"
           >
             <span className="text-sm font-semibold">
-              {capitalize(formatDate(day.date, "weekday").replace(".", ""))}{" "}
-              <span className="tabular font-normal text-muted">{formatDate(day.date, "short")}</span>
+              {capitalize(formatDate(day.date, "weekday", timeZone).replace(".", ""))}{" "}
+              <span className="tabular font-normal text-muted">{formatDate(day.date, "short", timeZone)}</span>
             </span>
             <span className="tabular text-xs text-subtle">{day.rows.length}</span>
           </Link>
@@ -37,7 +38,7 @@ export function WeekView({ days }: { days: AgendaDay[] }) {
             ) : (
               <>
                 {day.events.map((event) => (
-                  <BusyEventChip key={event.id} event={event} />
+                  <BusyEventChip key={event.id} event={event} timeZone={timeZone} />
                 ))}
                 {day.rows.map(({ appointment, patientName, consultation }) => (
                   <Link
@@ -50,7 +51,7 @@ export function WeekView({ days }: { days: AgendaDay[] }) {
                       appointment.status === "cancelled" && "opacity-60",
                     )}
                   >
-                    <p className="tabular text-[11px] font-medium text-muted">{formatTime(appointment.startsAt)}</p>
+                    <p className="tabular text-[11px] font-medium text-muted">{formatTime(appointment.startsAt, timeZone)}</p>
                     <p
                       className={cn(
                         "truncate text-xs font-medium",

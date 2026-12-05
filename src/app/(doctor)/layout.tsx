@@ -19,7 +19,7 @@ export default async function DoctorLayout({ children }: { children: React.React
         specialty: doctor.specialty,
         clinicName: clinic.name,
       }}
-      todayLabel={capitalize(formatDate(getNow(), "long"))}
+      todayLabel={capitalize(formatDate(getNow(), "long", clinic.timeZone))}
       isDemo={IS_DEMO_DATA}
       canSignOut={IS_LIVE}
     >

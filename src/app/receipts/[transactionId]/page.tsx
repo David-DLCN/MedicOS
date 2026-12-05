@@ -99,7 +99,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
             </p>
             <p className="text-sm">
               <span className="text-muted">Fecha de emisión </span>
-              {formatDate(issuedAt)}
+              {formatDate(issuedAt, "medium", clinic.timeZone)}
             </p>
           </div>
         </header>
@@ -131,8 +131,8 @@ export default async function ReceiptPage({ params }: { params: Params }) {
             <tbody>
               <tr className="border-b border-border align-top">
                 <td className="tabular py-3 pr-4 whitespace-nowrap">
-                  {formatDate(appointment.startsAt)}
-                  <span className="block text-xs text-muted">{formatTime(appointment.startsAt)}</span>
+                  {formatDate(appointment.startsAt, "medium", clinic.timeZone)}
+                  <span className="block text-xs text-muted">{formatTime(appointment.startsAt, clinic.timeZone)}</span>
                 </td>
                 <td className="py-3 pr-4">
                   {consultation?.name ?? "Consulta médica"} · {doctor.specialty}
@@ -148,7 +148,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
               <span className="tabular text-base font-semibold">{formatMoney(transaction.amount)}</span>
             </Row>
             <Row label="Método de pago">{PAYMENT_METHOD_LABEL[transaction.method]}</Row>
-            <Row label="Fecha de pago">{formatDate(issuedAt)}</Row>
+            <Row label="Fecha de pago">{formatDate(issuedAt, "medium", clinic.timeZone)}</Row>
           </dl>
         </section>
 

@@ -18,6 +18,7 @@ import type {
   Transaction,
 } from "@/lib/domain/types";
 import type { BookingView, BusyInterval, PublicDoctor, PublicDoctorSummary } from "@/lib/domain/booking";
+import type { TimeZone } from "@/lib/domain/time-zones";
 
 export interface DateRange {
   from: Date;
@@ -42,6 +43,8 @@ export interface SelfInvoiceView {
   doctorName: string;
   specialty: string;
   clinicName: string;
+  /** Clinic time zone: dates on the page are shown in it. */
+  timeZone: TimeZone;
   issuer: { name: string; rfc: string; taxRegime: string; postalCode: string };
   patientEmail: string;
   invoice: { folio: string; uuid: string; issuedAt: string; receiverRfc: string } | null;

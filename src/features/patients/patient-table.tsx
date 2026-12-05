@@ -5,9 +5,10 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { ageOn } from "@/lib/domain/dates";
 import { patientName } from "@/lib/domain/lookup";
 import type { PatientSummary } from "@/lib/domain/patients";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatAmount, formatDate, formatNumber, formatTime } from "@/lib/format";
 
-export function PatientTable({ rows, now }: { rows: PatientSummary[]; now: Date }) {
+export function PatientTable({ rows, now, timeZone }: { rows: PatientSummary[]; now: Date; timeZone: TimeZone }) {
   return (
     <Table className="min-w-[44rem]">
       <thead>
@@ -34,7 +35,7 @@ export function PatientTable({ rows, now }: { rows: PatientSummary[]; now: Date 
                       {row.isNew ? <Badge tone="info">Nuevo</Badge> : null}
                     </span>
                     <span className="block text-xs text-muted">
-                      {formatNumber(ageOn(row.patient.dateOfBirth, now))} años
+                      {formatNumber(ageOn(row.patient.dateOfBirth, now, timeZone))} años
                     </span>
                   </span>
                 </Link>
@@ -44,13 +45,13 @@ export function PatientTable({ rows, now }: { rows: PatientSummary[]; now: Date 
                 <span className="block text-xs">{row.patient.phone}</span>
               </Td>
               <Td className="tabular text-muted">
-                {row.lastVisit ? formatDate(row.lastVisit) : <span className="text-subtle">Sin consultas</span>}
+                {row.lastVisit ? formatDate(row.lastVisit, "medium", timeZone) : <span className="text-subtle">Sin consultas</span>}
               </Td>
               <Td className="tabular">
                 {row.nextAppointment ? (
                   <Link href={`/appointments/${row.nextAppointment.id}`} className="hover:underline">
-                    {formatDate(row.nextAppointment.startsAt, "short")} ·{" "}
-                    {formatTime(row.nextAppointment.startsAt)}
+                    {formatDate(row.nextAppointment.startsAt, "short", timeZone)} ·{" "}
+                    {formatTime(row.nextAppointment.startsAt, timeZone)}
                   </Link>
                 ) : (
                   <span className="text-subtle">—</span>

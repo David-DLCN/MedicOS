@@ -9,6 +9,7 @@ import { DEMO_DIRECTORY, demoBusySlots } from "./directory";
 import { decodeDemoBooking } from "@/features/booking/demo-token";
 import type { BookingView, BusyInterval, PublicDoctorSummary } from "@/lib/domain/booking";
 import { addDays, startOfDay } from "@/lib/domain/dates";
+import { DEMO_TIME_ZONE } from "@/lib/domain/time-zones";
 
 let dataset: (MockDataset & { documents: PatientDocument[]; invoices: Invoice[] }) | null = null;
 function data() {
@@ -94,6 +95,7 @@ export const mockSource: DataSource = {
       doctorName: doctor.fullName,
       specialty: doctor.specialty,
       clinicName: clinic.name,
+      timeZone: clinic.timeZone,
       issuer: {
         name: doctor.billing.legalName,
         rfc: doctor.billing.taxId,
@@ -141,7 +143,7 @@ export const mockSource: DataSource = {
     }
     if (!DEMO_DIRECTORY.some((d) => d.slug === slug)) return [];
     const busy: BusyInterval[] = [];
-    for (let day = startOfDay(range.from); day < range.to; day = addDays(day, 1)) {
+    for (let day = startOfDay(range.from, DEMO_TIME_ZONE); day < range.to; day = addDays(day, 1, DEMO_TIME_ZONE)) {
       for (const [start, end] of demoBusySlots(slug, day)) {
         busy.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() });
       }

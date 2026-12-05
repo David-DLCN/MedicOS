@@ -12,6 +12,7 @@
  */
 
 import type { DoctorWebsite } from "./booking";
+import type { TimeZone } from "./time-zones";
 
 export type ID = string;
 export type ISODateTime = string;
@@ -35,6 +36,8 @@ export interface Clinic {
   city: string;
   /** Street address shown to patients on the public page. */
   address: string;
+  /** IANA zone of the clinic ("UTC" in the demo); every date is read on its clock. */
+  timeZone: TimeZone;
 }
 
 export type ConsultationModality = "in_person" | "video";

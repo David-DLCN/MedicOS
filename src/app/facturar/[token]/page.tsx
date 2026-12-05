@@ -43,7 +43,7 @@ export default async function SelfInvoicePage({ params }: { params: Params }) {
             </div>
             <div>
               <dt className="text-xs text-muted">Fecha</dt>
-              <dd>{formatDate(view.serviceStartsAt)}</dd>
+              <dd>{formatDate(view.serviceStartsAt, "medium", view.timeZone)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Importe</dt>
@@ -58,7 +58,7 @@ export default async function SelfInvoicePage({ params }: { params: Params }) {
                   <FileCheck2 className="size-4" aria-hidden /> Esta consulta ya fue facturada
                 </p>
                 <p className="mt-1">
-                  Folio {invoice.folio} · emitida el {formatDate(invoice.issuedAt)} a nombre de RFC{" "}
+                  Folio {invoice.folio} · emitida el {formatDate(invoice.issuedAt, "medium", view.timeZone)} a nombre de RFC{" "}
                   {invoice.receiverRfc.slice(0, 4)}•••••••••.
                 </p>
                 <p className="mt-1 text-xs break-all">Folio fiscal: {invoice.uuid}</p>
@@ -68,7 +68,7 @@ export default async function SelfInvoicePage({ params }: { params: Params }) {
                 context={{
                   issuer: { ...view.issuer, name: view.issuer.name.toUpperCase() },
                   concept,
-                  serviceDate: formatDate(view.serviceStartsAt),
+                  serviceDate: formatDate(view.serviceStartsAt, "medium", view.timeZone),
                   amount: view.amount,
                   paymentMethod: view.method,
                   defaultEmail: view.patientEmail,

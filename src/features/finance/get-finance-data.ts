@@ -41,6 +41,7 @@ export async function getFinanceData(params: FinanceParams) {
     listTransactions(),
     listInvoices(),
   ]);
+  const timeZone = context.clinic.timeZone;
   const invoiceByTransaction = new Map(invoices.map((invoice) => [invoice.transactionId, invoice]));
 
   const patientsById = indexById(patients);
@@ -58,7 +59,7 @@ export async function getFinanceData(params: FinanceParams) {
     invoiceFolio: invoiceByTransaction.get(transaction.id)?.folio ?? null,
   });
 
-  const ranges = periodRanges(params.period, now);
+  const ranges = periodRanges(params.period, now, timeZone);
 
   const filtered = filterTransactions(transactions, {
     window: ranges.current,
@@ -70,10 +71,10 @@ export async function getFinanceData(params: FinanceParams) {
 
   // Leading months before the first recorded activity are dropped: an empty
   // bar would wrongly read as "no income" instead of "no data yet".
-  const months = monthlySeries({ now, appointments, transactions }, 12);
+  const months = monthlySeries({ now, timeZone, appointments, transactions }, 12);
   const firstWithData = months.findIndex((point) => point.revenue > 0 || point.completedAppointments > 0);
   const series: RevenueChartPoint[] = months.slice(Math.max(0, firstWithData)).map((point) => ({
-    label: capitalize(formatDate(point.month, "month").replace(".", "")),
+    label: capitalize(formatDate(point.month, "month", timeZone).replace(".", "")),
     revenue: point.revenue,
     appointments: point.completedAppointments,
     partial: point.partial,
@@ -81,6 +82,7 @@ export async function getFinanceData(params: FinanceParams) {
 
   return {
     now,
+    timeZone,
     ranges,
     seriesMonths: series.length,
     summary: financeSummary(transactions, ranges, now),

@@ -1,46 +1,134 @@
 /**
- * Calendar helpers in the clinic's time zone (see APP_CONFIG.utcOffsetMinutes).
+ * Calendar helpers in a clinic's time zone.
  *
- * Instants are stored in UTC. To reason about the clinic's calendar (what
- * "today" or "this month" means), an instant is shifted by the clinic offset so
- * that its UTC fields read the clinic's wall-clock time, and shifted back after.
+ * Instants are stored in UTC. Every function that reasons about the clinic's
+ * calendar ("today", "this month", "09:00") takes the IANA zone as its LAST,
+ * required argument; nothing here reads global configuration. Zones come from
+ * `Clinic.timeZone` (see time-zones.ts); the demo uses "UTC".
+ *
+ * Daylight saving: "adding days" means calendar days (same clock time), not 24 h.
+ * A clock time that does not exist (spring forward) moves forward; one that
+ * happens twice (fall back) resolves to its first instant.
  */
-import { APP_CONFIG } from "@/lib/config";
+import { intlTimeZone, type TimeZone } from "./time-zones";
+import type { ISODate } from "./types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const OFFSET_MS = APP_CONFIG.utcOffsetMinutes * 60 * 1000;
-
-/** Instant → "wall clock" date whose UTC fields are the clinic's local fields. */
-function toWall(date: Date) {
-  return new Date(date.getTime() + OFFSET_MS);
+export interface WallClock {
+  year: number;
+  /** 1–12. */
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  /** 0 = Sunday … 6 = Saturday. */
+  weekday: number;
 }
 
-/** "Wall clock" date → real instant. */
-function fromWall(wall: Date) {
-  return new Date(wall.getTime() - OFFSET_MS);
+const MINUTE_MS = 60_000;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: TimeZone) {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: intlTimeZone(timeZone),
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
 }
 
-export function startOfDay(date: Date) {
-  const wall = toWall(date);
-  return fromWall(new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate())));
+/** Calendar and clock fields of an instant, as read on the wall in `timeZone`. */
+export function wallClock(date: Date, timeZone: TimeZone): WallClock {
+  const fields: Record<string, number> = {};
+  for (const part of formatterFor(timeZone).formatToParts(date)) {
+    if (part.type !== "literal") fields[part.type] = Number(part.value);
+  }
+  const year = fields.year!;
+  const month = fields.month!;
+  const day = fields.day!;
+  return {
+    year,
+    month,
+    day,
+    hour: fields.hour! % 24,
+    minute: fields.minute!,
+    second: fields.second!,
+    weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
+  };
 }
 
-export function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * DAY_MS);
+/** Minutes east of UTC at that instant (Tijuana in winter: -480). */
+export function offsetMinutes(date: Date, timeZone: TimeZone): number {
+  const w = wallClock(date, timeZone);
+  const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
+  const seconds = Math.floor(date.getTime() / 1000) * 1000;
+  return Math.round((asUtc - seconds) / MINUTE_MS);
 }
 
-export function startOfMonth(date: Date) {
-  const wall = toWall(date);
-  return fromWall(new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), 1)));
+/**
+ * The instant at which the wall in `timeZone` reads the given date and time.
+ * Fields may overflow (day 32, hour 24, month 13): they roll over like `Date.UTC`.
+ */
+export function fromWallClock(
+  wall: { year: number; month: number; day: number; hour?: number; minute?: number },
+  timeZone: TimeZone,
+): Date {
+  const guess = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour ?? 0, wall.minute ?? 0);
+  // Offsets a day before and after bracket any single transition near `guess`.
+  const before = offsetMinutes(new Date(guess - 24 * 60 * MINUTE_MS), timeZone);
+  const after = offsetMinutes(new Date(guess + 24 * 60 * MINUTE_MS), timeZone);
+  if (before === after) return new Date(guess - before * MINUTE_MS);
+
+  const valid = [before, after]
+    .map((offset) => guess - offset * MINUTE_MS)
+    .filter((instant) => {
+      const w = wallClock(new Date(instant), timeZone);
+      return Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute) === guess;
+    });
+  // Repeated hour: the earliest instant. Missing hour: read it with the offset
+  // from before the jump, which lands the same minutes later (02:30 → 03:30).
+  return new Date(valid.length > 0 ? Math.min(...valid) : guess - before * MINUTE_MS);
 }
 
-export function addMonths(date: Date, months: number) {
-  const wall = toWall(date);
-  return fromWall(new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + months, 1)));
+/** First instant of the clinic's calendar day containing `date`. */
+export function startOfDay(date: Date, timeZone: TimeZone): Date {
+  const w = wallClock(date, timeZone);
+  return fromWallClock({ year: w.year, month: w.month, day: w.day }, timeZone);
 }
 
-export function isSameDay(a: Date, b: Date) {
-  return startOfDay(a).getTime() === startOfDay(b).getTime();
+/** Same clock time `days` calendar days later (not 24 h steps). Sub-minute parts are kept. */
+export function addDays(date: Date, days: number, timeZone: TimeZone): Date {
+  const w = wallClock(date, timeZone);
+  const moved = fromWallClock(
+    { year: w.year, month: w.month, day: w.day + days, hour: w.hour, minute: w.minute },
+    timeZone,
+  );
+  const subMinute = ((date.getTime() % MINUTE_MS) + MINUTE_MS) % MINUTE_MS;
+  return new Date(moved.getTime() + subMinute);
+}
+
+export function startOfMonth(date: Date, timeZone: TimeZone): Date {
+  const w = wallClock(date, timeZone);
+  return fromWallClock({ year: w.year, month: w.month, day: 1 }, timeZone);
+}
+
+/** First day of the month `months` away (as before: always day 1). */
+export function addMonths(date: Date, months: number, timeZone: TimeZone): Date {
+  const w = wallClock(date, timeZone);
+  return fromWallClock({ year: w.year, month: w.month + months, day: 1 }, timeZone);
+}
+
+export function isSameDay(a: Date, b: Date, timeZone: TimeZone): boolean {
+  return toISODate(a, timeZone) === toISODate(b, timeZone);
 }
 
 export function isWithin(value: string | null, from: Date, to: Date) {
@@ -50,42 +138,55 @@ export function isWithin(value: string | null, from: Date, to: Date) {
 }
 
 /** Monday-based week start in the clinic's calendar. */
-export function startOfWeek(date: Date) {
-  const day = startOfDay(date);
-  const offset = (toWall(day).getUTCDay() + 6) % 7; // Monday = 0
-  return addDays(day, -offset);
+export function startOfWeek(date: Date, timeZone: TimeZone): Date {
+  const w = wallClock(date, timeZone);
+  const sinceMonday = (w.weekday + 6) % 7; // Monday = 0
+  return fromWallClock({ year: w.year, month: w.month, day: w.day - sinceMonday }, timeZone);
 }
 
+const pad = (value: number, length = 2) => String(value).padStart(length, "0");
+
 /** "2026-11-09": the clinic-calendar date of an instant. */
-export function toISODate(date: Date) {
-  return toWall(date).toISOString().slice(0, 10);
+export function toISODate(date: Date, timeZone: TimeZone): ISODate {
+  const w = wallClock(date, timeZone);
+  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}`;
 }
 
 /** Parse a strict "YYYY-MM-DD" (clinic calendar) into the instant that day starts; null if invalid. */
-export function parseISODate(value: string | undefined | null): Date | null {
+export function parseISODate(value: string | undefined | null, timeZone: TimeZone): Date | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const wall = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(wall.getTime()) || wall.toISOString().slice(0, 10) !== value) return null;
-  return fromWall(wall);
+  const check = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== value) return null;
+  return fromWallClock(
+    { year: check.getUTCFullYear(), month: check.getUTCMonth() + 1, day: check.getUTCDate() },
+    timeZone,
+  );
+}
+
+/** Instant at `minutesOfDay` (0–1440) on the clock of that clinic day; 1440 = start of the next day. */
+export function atClockTime(day: ISODate, minutesOfDay: number, timeZone: TimeZone): Date {
+  const [year, month, dayOfMonth] = day.split("-").map(Number) as [number, number, number];
+  return fromWallClock(
+    { year, month, day: dayOfMonth, hour: Math.floor(minutesOfDay / 60), minute: minutesOfDay % 60 },
+    timeZone,
+  );
 }
 
 /** Hour of the day (0–23) on the clinic's clock. */
-export function localHour(date: Date) {
-  return toWall(date).getUTCHours();
-}
-
-/** Full years between a "YYYY-MM-DD" birth date and `on` (clinic calendar). */
-export function ageOn(dateOfBirth: string, on: Date) {
-  const [year, month, day] = dateOfBirth.split("-").map(Number) as [number, number, number];
-  const wall = toWall(on);
-  let age = wall.getUTCFullYear() - year;
-  const beforeBirthday =
-    wall.getUTCMonth() + 1 < month || (wall.getUTCMonth() + 1 === month && wall.getUTCDate() < day);
-  if (beforeBirthday) age -= 1;
-  return age;
+export function localHour(date: Date, timeZone: TimeZone): number {
+  return wallClock(date, timeZone).hour;
 }
 
 /** Day of the week on the clinic's calendar (0 = Sunday … 6 = Saturday). */
-export function localWeekday(date: Date) {
-  return toWall(date).getUTCDay();
+export function localWeekday(date: Date, timeZone: TimeZone): number {
+  return wallClock(date, timeZone).weekday;
+}
+
+/** Full years between a "YYYY-MM-DD" birth date and `on` (clinic calendar). */
+export function ageOn(dateOfBirth: ISODate, on: Date, timeZone: TimeZone): number {
+  const [year, month, day] = dateOfBirth.split("-").map(Number) as [number, number, number];
+  const w = wallClock(on, timeZone);
+  let age = w.year - year;
+  if (w.month < month || (w.month === month && w.day < day)) age -= 1;
+  return age;
 }

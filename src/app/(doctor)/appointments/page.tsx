@@ -10,7 +10,7 @@ import { AgendaToolbar } from "@/features/appointments/agenda-toolbar";
 import { AppointmentList } from "@/features/appointments/appointment-list";
 import { getAgendaData, type AgendaView } from "@/features/appointments/get-appointments-data";
 import { WeekView } from "@/features/appointments/week-view";
-import { getNow } from "@/lib/data/repository";
+import { getNow, getPracticeContext } from "@/lib/data/repository";
 import { addDays, parseISODate, startOfDay } from "@/lib/domain/dates";
 import { capitalize, formatDate } from "@/lib/format";
 
@@ -24,28 +24,30 @@ function first(value: string | string[] | undefined) {
 
 export default async function AppointmentsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const today = startOfDay(getNow());
-  const anchor = parseISODate(first(params.date)) ?? today;
+  const { clinic } = await getPracticeContext();
+  const timeZone = clinic.timeZone;
+  const today = startOfDay(getNow(), timeZone);
+  const anchor = parseISODate(first(params.date), timeZone) ?? today;
   const view: AgendaView = first(params.view) === "week" ? "week" : "day";
 
   const { now, from, days, summary } = await getAgendaData(anchor, view);
 
   const label =
     view === "week"
-      ? `${formatDate(from, "short")} – ${formatDate(addDays(from, 6), "medium")}`
-      : capitalize(formatDate(anchor, "long"));
+      ? `${formatDate(from, "short", timeZone)} – ${formatDate(addDays(from, 6, timeZone), "medium", timeZone)}`
+      : capitalize(formatDate(anchor, "long", timeZone));
 
   return (
     <>
       <PageHeader title="Citas" description="Tu agenda de consultas y el estado de cada cita." />
 
       <div className="space-y-4">
-        <AgendaToolbar anchor={anchor} view={view} today={today} label={label} />
-        <CalendarImport live={IS_LIVE} />
+        <AgendaToolbar anchor={anchor} view={view} today={today} label={label} timeZone={timeZone} />
+        <CalendarImport live={IS_LIVE} timeZone={timeZone} />
         <AgendaSummary summary={summary} />
 
         {view === "week" ? (
-          <WeekView days={days} />
+          <WeekView days={days} timeZone={timeZone} />
         ) : days[0]!.rows.length === 0 && days[0]!.events.length === 0 ? (
           <EmptyState
             icon={CalendarX2}
@@ -55,7 +57,7 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
         ) : (
           <Card>
             <CardContent className="py-1">
-              <AppointmentList rows={days[0]!.rows} events={days[0]!.events} now={now} />
+              <AppointmentList rows={days[0]!.rows} events={days[0]!.events} now={now} timeZone={timeZone} />
             </CardContent>
           </Card>
         )}

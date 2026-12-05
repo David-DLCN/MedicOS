@@ -13,12 +13,13 @@ import { EmptyPractice } from "@/features/onboarding/empty-practice";
 import { IS_LIVE } from "@/lib/config";
 import { getPracticeContext, listPatients } from "@/lib/data/repository";
 import { localHour } from "@/lib/domain/dates";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatAmount, formatNumber } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Panel" };
 
-function greeting(now: Date) {
-  const hour = localHour(now);
+function greeting(now: Date, timeZone: TimeZone) {
+  const hour = localHour(now, timeZone);
   if (hour < 12) return "Buenos días";
   if (hour < 20) return "Buenas tardes";
   return "Buenas noches";
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`${greeting(data.now)}, ${data.doctor.title} ${firstName}`}
+        title={`${greeting(data.now, data.timeZone)}, ${data.doctor.title} ${firstName}`}
         description="Este es el resumen de tu actividad profesional."
       />
 
@@ -87,13 +88,13 @@ export default async function DashboardPage() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <UpcomingAppointments rows={data.upcoming} />
+          <UpcomingAppointments rows={data.upcoming} timeZone={data.timeZone} />
         </div>
         <AppointmentStatusSummary counts={data.monthStatus} periodLabel={data.monthLabel} />
       </div>
 
       <div className="mt-4">
-        <RecentTransactions rows={data.recent} />
+        <RecentTransactions rows={data.recent} timeZone={data.timeZone} />
       </div>
     </>
   );

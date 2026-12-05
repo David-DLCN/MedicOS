@@ -46,7 +46,7 @@ export default async function DoctorPublicPage({
   if (!doctor) notFound();
 
   const now = getNow();
-  const busy = await listBusyTimes(doctor.slug, { from: now, to: addDays(now, doctor.horizonDays + 2) });
+  const busy = await listBusyTimes(doctor.slug, { from: now, to: addDays(now, doctor.horizonDays + 2, doctor.clinic.timeZone) });
   const name = `${doctor.title} ${doctor.fullName}`;
   const license = /^\d{7,8}$/.test(doctor.licenseNumber) ? doctor.licenseNumber : null;
   const where = fullAddress(doctor.clinic.address, doctor.clinic.city);
@@ -139,6 +139,7 @@ export default async function DoctorPublicPage({
               busy={busy}
               now={now.toISOString()}
               initialTypeId={typeof query.tipo === "string" ? query.tipo : undefined}
+              timeZone={doctor.clinic.timeZone}
               bookable={doctor.published}
             />
           </CardContent>

@@ -3,6 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { OVERDUE_DAYS, type PendingPayment } from "@/lib/domain/finance";
 import { formatAmount, formatDate, formatMoney, formatNumber } from "@/lib/format";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { cn } from "@/lib/utils";
 import type { TransactionView } from "./get-finance-data";
 
@@ -11,9 +12,11 @@ const VISIBLE = 8;
 export function PendingPayments({
   items,
   totalAmount,
+  timeZone,
 }: {
   items: (PendingPayment & { view: TransactionView })[];
   totalAmount: number;
+  timeZone: TimeZone;
 }) {
   const overdue = items.filter((item) => item.overdue).length;
 
@@ -46,7 +49,7 @@ export function PendingPayments({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{view.patientName}</p>
                       <p className="truncate text-xs text-muted">
-                        {view.consultationName} · {formatDate(view.transaction.createdAt, "short")}
+                        {view.consultationName} · {formatDate(view.transaction.createdAt, "short", timeZone)}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">

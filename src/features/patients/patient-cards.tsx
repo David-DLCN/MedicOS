@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { ageOn } from "@/lib/domain/dates";
 import { patientName } from "@/lib/domain/lookup";
 import type { PatientSummary } from "@/lib/domain/patients";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatAmount, formatDate, formatNumber, formatTime } from "@/lib/format";
 
 /** Compact patient list for small screens: only what matters at a glance. */
-export function PatientCards({ rows, now }: { rows: PatientSummary[]; now: Date }) {
+export function PatientCards({ rows, now, timeZone }: { rows: PatientSummary[]; now: Date; timeZone: TimeZone }) {
   return (
     <ul className="divide-y divide-border">
       {rows.map((row) => {
@@ -26,10 +27,10 @@ export function PatientCards({ rows, now }: { rows: PatientSummary[]; now: Date 
                   {row.isNew ? <Badge tone="info">Nuevo</Badge> : null}
                 </p>
                 <p className="truncate text-xs text-muted">
-                  {formatNumber(ageOn(row.patient.dateOfBirth, now))} años ·{" "}
+                  {formatNumber(ageOn(row.patient.dateOfBirth, now, timeZone))} años ·{" "}
                   {formatNumber(row.completedVisits)} consultas
                   {row.nextAppointment
-                    ? ` · Próxima: ${formatDate(row.nextAppointment.startsAt, "short")} ${formatTime(row.nextAppointment.startsAt)}`
+                    ? ` · Próxima: ${formatDate(row.nextAppointment.startsAt, "short", timeZone)} ${formatTime(row.nextAppointment.startsAt, timeZone)}`
                     : ""}
                 </p>
               </div>

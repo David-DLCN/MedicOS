@@ -2,6 +2,7 @@
  * Patient-facing side: the doctor's public page and online booking.
  * Only what a visitor may see; never other patients' data.
  */
+import type { TimeZone } from "./time-zones";
 import type { ConsultationModality, ID, ISODateTime, Money } from "./types";
 
 /** "HH:MM" on the clinic's clock. */
@@ -53,7 +54,7 @@ export interface PublicDoctor {
   licenseNumber: string;
   /** False only when the doctor previews their own unpublished page. */
   published: boolean;
-  clinic: { name: string; city: string; address: string };
+  clinic: { name: string; city: string; address: string; timeZone: TimeZone };
   schedule: WeeklySchedule;
   noticeMinutes: number;
   horizonDays: number;
@@ -76,7 +77,7 @@ export interface BookingView {
   price: Money;
   patientFirstName: string;
   doctor: { slug: string; title: string; fullName: string; specialty: string };
-  clinic: { name: string; city: string; address: string };
+  clinic: { name: string; city: string; address: string; timeZone: TimeZone };
   /** Latest moment the patient can still cancel online. */
   cancelUntil: ISODateTime;
 }
@@ -127,7 +128,12 @@ export function normalizeSchedule(input: unknown): WeeklySchedule {
         return a !== null && b !== null && b > a;
       })
       .sort((x, y) => x[0].localeCompare(y[0]));
-    const merged = valid.filter((range, i) => i === 0 || range[0] >= valid[i - 1]![1]);
+    // A range that starts before the end of the last kept one is dropped (not merged).
+    const merged: [string, string][] = [];
+    for (const range of valid) {
+      const last = merged[merged.length - 1];
+      if (!last || range[0] >= last[1]) merged.push(range);
+    }
     if (merged.length > 0) result[key] = merged;
   }
   return result;

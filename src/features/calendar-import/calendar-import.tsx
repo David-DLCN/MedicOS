@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { CalendarPlus, CheckCircle2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatDate, formatNumber } from "@/lib/format";
 import { importIcs, removeImportedEvents, type ImportState } from "./actions";
 
@@ -14,7 +15,7 @@ const SOURCES = [
 ];
 
 /** Button + panel to import busy time from another calendar (.ics). */
-export function CalendarImport({ live }: { live: boolean }) {
+export function CalendarImport({ live, timeZone }: { live: boolean; timeZone: TimeZone }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<ImportState, FormData>(importIcs, {});
   const [fileName, setFileName] = useState("");
@@ -78,7 +79,7 @@ export function CalendarImport({ live }: { live: boolean }) {
             </p>
             {state.first && state.last ? (
               <p className="mt-0.5 text-xs">
-                Del {formatDate(state.first)} al {formatDate(state.last)}.
+                Del {formatDate(state.first, "medium", timeZone)} al {formatDate(state.last, "medium", timeZone)}.
                 {state.outsideWindow ? ` ${formatNumber(state.outsideWindow)} fuera del periodo (último mes a próximos 12 meses).` : ""}
                 {state.truncated ? " Se alcanzó el máximo de 3 000 eventos." : ""}
               </p>

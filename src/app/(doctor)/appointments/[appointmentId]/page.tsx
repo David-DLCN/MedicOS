@@ -53,6 +53,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
   const payment = payments[0] ?? null;
   const invoice = payment ? await getInvoiceForTransaction(payment.id) : null;
 
+  const timeZone = context.clinic.timeZone;
   const typesById = indexById(context.consultationTypes);
   const consultation = typesById.get(appointment.consultationTypeId);
   const status = APPOINTMENT_STATUS[appointment.status];
@@ -68,7 +69,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
   return (
     <>
       <Link
-        href={agendaHref(new Date(appointment.startsAt), "day")}
+        href={agendaHref(new Date(appointment.startsAt), "day", timeZone)}
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden /> Volver a la agenda
@@ -89,8 +90,8 @@ export default async function AppointmentDetailPage({ params }: { params: Params
             </h1>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
               <CalendarClock className="size-4" aria-hidden />
-              {capitalize(formatDate(appointment.startsAt, "long"))} · {formatTime(appointment.startsAt)}–
-              {formatTime(appointment.endsAt)}
+              {capitalize(formatDate(appointment.startsAt, "long", timeZone))} · {formatTime(appointment.startsAt, timeZone)}–
+              {formatTime(appointment.endsAt, timeZone)}
             </p>
           </div>
         </div>
@@ -151,9 +152,9 @@ export default async function AppointmentDetailPage({ params }: { params: Params
                       <span className="tabular font-medium">{formatMoney(payment.amount)}</span>
                     </Field>
                     <Field label="Método">{PAYMENT_METHOD_LABEL[payment.method]}</Field>
-                    <Field label="Registrado">{formatDate(payment.createdAt)}</Field>
+                    <Field label="Registrado">{formatDate(payment.createdAt, "medium", timeZone)}</Field>
                     <Field label={payment.status === "refunded" ? "Reembolsado" : "Liquidado"}>
-                      {payment.settledAt ? formatDate(payment.settledAt) : "Pendiente"}
+                      {payment.settledAt ? formatDate(payment.settledAt, "medium", timeZone) : "Pendiente"}
                     </Field>
                   </dl>
                   {canInvoice(payment) ? (
@@ -165,7 +166,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
                               <Badge tone="primary">CFDI emitido</Badge> Folio {invoice.folio}
                             </p>
                             <p className="mt-1 text-xs text-muted">
-                              {invoice.receiver.name} · RFC {invoice.receiver.rfc} · {formatDate(invoice.issuedAt)}
+                              {invoice.receiver.name} · RFC {invoice.receiver.rfc} · {formatDate(invoice.issuedAt, "medium", timeZone)}
                             </p>
                             <p className="mt-0.5 text-xs break-all text-subtle">Folio fiscal {invoice.uuid}</p>
                           </div>
@@ -202,11 +203,12 @@ export default async function AppointmentDetailPage({ params }: { params: Params
           <ReminderCard
             appointment={appointment}
             now={now}
+            timeZone={timeZone}
             message={reminderMessage({
               patientFirstName: patient?.firstName ?? "",
               doctorName: `${context.doctor.title} ${context.doctor.fullName}`,
-              date: formatDate(appointment.startsAt, "long"),
-              time: formatTime(appointment.startsAt),
+              date: formatDate(appointment.startsAt, "long", timeZone),
+              time: formatTime(appointment.startsAt, timeZone),
               place: appointment.modality === "video" ? "videollamada" : context.clinic.name,
             })}
           />
@@ -228,7 +230,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
               {patient ? (
                 <dl className="space-y-3">
                   <Field label="Edad">
-                    {formatNumber(ageOn(patient.dateOfBirth, now))} años ·{" "}
+                    {formatNumber(ageOn(patient.dateOfBirth, now, timeZone))} años ·{" "}
                     <span className="text-muted">{formatCalendarDate(patient.dateOfBirth)}</span>
                   </Field>
                   <Field label="Contacto">
@@ -240,7 +242,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
                     </span>
                   </Field>
                   <Field label="Consultas realizadas">{formatNumber(completedVisits)}</Field>
-                  <Field label="Paciente desde">{firstVisit ? formatDate(firstVisit) : "—"}</Field>
+                  <Field label="Paciente desde">{firstVisit ? formatDate(firstVisit, "medium", timeZone) : "—"}</Field>
                 </dl>
               ) : (
                 <p className="text-sm text-muted">Paciente no encontrado.</p>
@@ -265,7 +267,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
                         )}
                       >
                         <span className="min-w-0">
-                          <span className="tabular block">{formatDate(apt.startsAt)}</span>
+                          <span className="tabular block">{formatDate(apt.startsAt, "medium", timeZone)}</span>
                           <span className="block truncate text-xs text-muted">
                             {typesById.get(apt.consultationTypeId)?.name}
                           </span>

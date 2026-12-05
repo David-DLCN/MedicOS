@@ -3,6 +3,7 @@
  * Pure functions: no hard-coded figures (see AGENTS.md).
  */
 import { addDays, isWithin, startOfMonth } from "./dates";
+import type { TimeZone } from "./time-zones";
 import type { Appointment, ID, Patient, Transaction } from "./types";
 
 /** A patient counts as active with a completed consultation in the last 90 days. */
@@ -26,14 +27,15 @@ export interface PatientSummary {
 
 export function summarizePatients(input: {
   now: Date;
+  timeZone: TimeZone;
   patients: Patient[];
   appointments: Appointment[];
   transactions: Transaction[];
 }): PatientSummary[] {
-  const { now, patients, appointments, transactions } = input;
+  const { now, timeZone, patients, appointments, transactions } = input;
   const nowMs = now.getTime();
-  const activeSince = addDays(now, -ACTIVE_WINDOW_DAYS);
-  const monthStart = startOfMonth(now);
+  const activeSince = addDays(now, -ACTIVE_WINDOW_DAYS, timeZone);
+  const monthStart = startOfMonth(now, timeZone);
 
   const appointmentsByPatient = new Map<ID, Appointment[]>();
   for (const apt of appointments) {

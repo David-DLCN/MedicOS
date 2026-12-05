@@ -16,14 +16,44 @@ import type {
 } from "@/lib/domain/types";
 
 import { DEFAULT_SCHEDULE, normalizeSchedule } from "@/lib/domain/booking";
+import { DEFAULT_TIME_ZONE, isClinicTimeZone, type ClinicTimeZone } from "@/lib/domain/time-zones";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come untyped from PostgREST */
 type Row = Record<string, any>;
 
 const iso = (value: string | null) => (value === null ? null : new Date(value).toISOString());
 
+/**
+ * Clinic time zone from the database. The `clinics_time_zone_allowed` check
+ * already limits it to CLINIC_TIME_ZONES; anything else (an older database, a
+ * function that does not return it yet) falls back to the default. The log
+ * names only where it happened: no clinic, doctor or patient data.
+ */
+export function toTimeZone(value: unknown, where: string): ClinicTimeZone {
+  if (isClinicTimeZone(value)) return value;
+  console.warn(`[data] ${where}: clinic time zone missing or not allowed; using ${DEFAULT_TIME_ZONE}.`);
+  return DEFAULT_TIME_ZONE;
+}
+
 export function toClinic(row: Row): Clinic {
-  return { id: row.id, name: row.name, city: row.city, address: row.address ?? "" };
+  return {
+    id: row.id,
+    name: row.name,
+    city: row.city,
+    address: row.address ?? "",
+    timeZone: toTimeZone(row.time_zone, "clinics"),
+  };
+}
+
+/** `clinic` object returned by public_doctor and booking_view (camelCase JSON). */
+export function toPublicClinic(value: unknown, where: string) {
+  const clinic: Row = value && typeof value === "object" ? (value as Row) : {};
+  return {
+    name: String(clinic.name ?? ""),
+    city: String(clinic.city ?? ""),
+    address: String(clinic.address ?? ""),
+    timeZone: toTimeZone(clinic.timeZone, where),
+  };
 }
 
 export function toDoctor(row: Row): Doctor {

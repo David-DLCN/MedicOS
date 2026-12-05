@@ -8,17 +8,24 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 
 | ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
 |---|---|---|---|---|---|---|
-| T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo | dominio | backend-supabase, frontend | — | P0 | pendiente |
+| T-001 | Zona horaria IANA por consultorio (Monterrey, Hermosillo, Chihuahua, Tijuana, Juárez) en lugar del desfase fijo. Plan: ADR 001 y `entregas/T-001-arquitecto.md` | dominio | backend-supabase, frontend | — | P0 | hecha |
+| T-001.1 | Migración: `check` de zonas permitidas, zona en funciones públicas y en `create_my_practice` | backend-supabase | seguridad | — | P0 | hecha |
+| T-001.2 | `time-zones.ts`, nueva API de `dates.ts`, `format.ts`, `ics.ts` y dominio con zona explícita | dominio | qa | — | P0 | hecha |
+| T-001.3 | Fuentes de datos, tipos y server actions con `timeZone` | backend-supabase | — | T-001.1, T-001.2 | P0 | hecha |
+| T-001.4 | Páginas, componentes y cargadores con `timeZone` | frontend | — | T-001.2 | P0 | hecha |
+| T-001.5 | Pruebas de fechas en horario de verano (las de la migración SQL pasan a T-005) | qa | dominio | T-004, T-001.2 a T-001.4 | P0 | hecha |
 | T-002 | Endurecer la reserva pública contra abuso (verificación del teléfono, captcha, límites) | backend-supabase | integraciones, seguridad | T-013 para el envío del código | P0 | pendiente |
 | T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
-| T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | pendiente |
-| T-005 | Pruebas de RLS con dos consultorios contra Supabase local | qa | backend-supabase | T-004 | P0 | pendiente |
+| T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
+| T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | pendiente |
 | T-006 | GitHub Actions: tsc, lint, build y pruebas en cada push | qa | — | T-004 | P0 | pendiente |
 | T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | pendiente |
 | T-008 | Monitoreo de errores | seguridad | — | Cuenta de Sentry (dueño del producto) | P0 | bloqueada |
 | T-009 | Bitácora de acceso a pacientes y expedientes | backend-supabase | seguridad | — | P0 | pendiente |
 | T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
 | T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
+| T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | pendiente |
+| T-022 | Pruebas de `buildSampleRows`, `toTimeZone`/`toPublicClinic` (mappers) y `formatDate`/`formatTime` con zona | qa | backend-supabase | — | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
