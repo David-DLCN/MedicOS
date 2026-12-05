@@ -754,10 +754,10 @@ describe.skipIf(!dbAvailable())("Bitácora: catálogo y permisos de funciones", 
       expect(r).toEqual({ rv_anon: false, rv_auth: true, pg_service: true });
     }));
 
-  it("las funciones que escriben son security definer con search_path fijo", () =>
+  it("las funciones que escriben son security definer con search_path vacío (search_path=\"\" exacto)", () =>
     escenario(owner, async ({ s }) => {
       const filas = await s.rows<{ proname: string; prosecdef: boolean; fijo: boolean }>(
-        `select proname, prosecdef, coalesce(proconfig::text like '%search_path=%', false) as fijo
+        `select proname, prosecdef, coalesce('search_path=""' = any(proconfig), false) as fijo
          from pg_proc where pronamespace = 'public'::regnamespace
            and proname in ('access_log_write', 'record_view', 'purge_access_log', 'book_appointment', 'cancel_booking', 'booking_view', 'self_invoice_context')`,
       );

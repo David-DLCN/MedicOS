@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ActivityFilters } from "@/features/activity/activity-filters";
 import { ActivityList } from "@/features/activity/activity-list";
-import { activityHref, parseActivityParams } from "@/features/activity/activity-params";
+import { activityHref, isValidPatientId, parseActivityParams } from "@/features/activity/activity-params";
 import { ReadOnlyNote } from "@/features/settings/read-only-note";
 import { IS_DEMO_DATA } from "@/lib/config";
 import { getPatient, getPracticeContext, listActivity } from "@/lib/data/repository";
@@ -17,10 +17,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function ActivitySettingsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = parseActivityParams(await searchParams);
+  const validPatient = !params.patientId || isValidPatientId(params.patientId, IS_DEMO_DATA);
   const [{ clinic }, page, patient] = await Promise.all([
     getPracticeContext(),
-    listActivity({ kind: params.kind, patientId: params.patientId, before: params.before, limit: ACTIVITY_PAGE_SIZE }),
-    params.patientId ? getPatient(params.patientId) : Promise.resolve(null),
+    validPatient
+      ? listActivity({ kind: params.kind, patientId: params.patientId, before: params.before, limit: ACTIVITY_PAGE_SIZE })
+      : Promise.resolve({ entries: [], nextCursor: null }),
+    params.patientId && validPatient ? getPatient(params.patientId) : Promise.resolve(null),
   ]);
   const groups = groupActivityByDay(page.entries, clinic.timeZone);
 

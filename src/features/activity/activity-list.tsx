@@ -47,9 +47,9 @@ export function ActivityList({ groups, timeZone }: { groups: ActivityDayGroup[];
     <div className="space-y-6">
       {groups.map((group) => (
         <section key={group.day} aria-labelledby={`day-${group.day}`}>
-          <h2 id={`day-${group.day}`} className="mb-2 text-sm font-semibold">
+          <h3 id={`day-${group.day}`} className="mb-2 text-sm font-semibold">
             {capitalize(formatCalendarDate(group.day))}
-          </h2>
+          </h3>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {group.entries.map((entry) => (
               <ActivityRow key={entry.id} entry={entry} timeZone={timeZone} />

@@ -28,3 +28,4 @@ abren con 200; cero errores/avisos de consola (sin violaciones de CSP). Capturas
 - Para qa: comprobar a mano que el prefetch no crea lecturas en modo Supabase.
 
 - Hallazgo bajo de seguridad: títulos de ficha de paciente, detalle de cita y recibo ahora son genéricos (`metadata` estática, sin leer datos antes de `recordView`).
+- Ajustes de revisión: cursor limitado a bigint, id de paciente validado por fuente (uuid en Supabase), encabezados por día h3, texto de Ajustes y `receipts/error.tsx`.

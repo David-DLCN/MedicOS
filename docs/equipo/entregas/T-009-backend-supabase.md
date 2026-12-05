@@ -172,6 +172,7 @@ del **23 de octubre al 9 de noviembre** (~17 días). Si se prefiere cubrir los 3
 **Pendiente / riesgos:**
 
 - `listActivity` hace 3 peticiones (bitácora, usuario, nombres). Con páginas de 50 es poco.
+- `before` se valida contra el máximo de `bigint` (BigInt): `?antes=9999999999999999999` ya no rompe PostgREST, da página vacía; `patientId` no-uuid también da página vacía.
 - Si `record_view` no existe (código desplegado sin la migración), las fichas, citas y recibos
   fallan a propósito: aplicar la migración antes o junto con el despliegue (ya estaba indicado).
 

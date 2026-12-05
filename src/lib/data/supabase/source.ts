@@ -52,8 +52,10 @@ async function single<T>(query: Query, map: (row: Row) => T): Promise<T | null> 
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** access_log ids are bigint: up to 19 digits. */
+/** access_log ids are positive bigint: digits only, never above 2^63 - 1. */
 const LOG_ID = /^\d{1,19}$/;
+const BIGINT_MAX = BigInt("9223372036854775807");
+const isLogId = (value: string): boolean => LOG_ID.test(value) && BigInt(value) <= BIGINT_MAX;
 /** Upper bound for one page of the access log (the UI asks for ACTIVITY_PAGE_SIZE). */
 const MAX_ACTIVITY_LIMIT = 200;
 const EMPTY_ACTIVITY: ActivityPage = { entries: [], nextCursor: null };
@@ -175,7 +177,7 @@ export const supabaseSource: DataSource = {
     // Same semantics as queryActivity (lib/domain/activity.ts); invalid input -> empty page.
     const limit = Math.floor(query.limit);
     if (!Number.isFinite(limit) || limit < 1) return EMPTY_ACTIVITY;
-    if (query.before !== undefined && !LOG_ID.test(query.before)) return EMPTY_ACTIVITY;
+    if (query.before !== undefined && !isLogId(query.before)) return EMPTY_ACTIVITY;
     if (query.patientId !== undefined && !UUID.test(query.patientId)) return EMPTY_ACTIVITY;
     const pageSize = Math.min(limit, MAX_ACTIVITY_LIMIT);
 

@@ -11,6 +11,14 @@ export interface ActivityParams {
 const KIND_FROM_URL: Record<string, ActivityKind> = { lecturas: "views", cambios: "changes" };
 const KIND_TO_URL: Partial<Record<ActivityKind, string>> = { views: "lecturas", changes: "cambios" };
 
+const MAX_BIGINT = BigInt("9223372036854775807");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a patient id has the shape the active data source uses (uuid in Supabase). */
+export function isValidPatientId(id: string, demo: boolean) {
+  return demo ? /^[A-Za-z0-9_-]{1,64}$/.test(id) : UUID.test(id);
+}
+
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -23,7 +31,7 @@ export function parseActivityParams(raw: RawParams): ActivityParams {
   return {
     kind,
     patientId: patient && /^[A-Za-z0-9_-]{1,64}$/.test(patient) ? patient : undefined,
-    before: before && /^\d{1,19}$/.test(before) ? before : undefined,
+    before: before && /^\d{1,19}$/.test(before) && BigInt(before) <= MAX_BIGINT ? before : undefined,
   };
 }
 
