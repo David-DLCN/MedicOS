@@ -160,10 +160,8 @@ describe.skipIf(!existsSync(TAB))("timeZoneForCity frente a zone1970.tab", () =>
     expect(regiones.get("America/Matamoros")).toMatch(/US border/);
   });
 
-  // Hallazgo para `dominio`: zone1970.tab no lista Zacatecas en la zona de
-  // Monterrey ("Durango; Coahuila, Nuevo León, Tamaulipas"); Zacatecas es
-  // "Central Mexico" (America/Mexico_City). Hoy ambas son UTC-6 fijo, así que no
-  // cambia ningún horario, pero la regla del plan es seguir zone1970.tab.
+  // zone1970.tab no lista Zacatecas en la zona de Monterrey ("Durango; Coahuila,
+  // Nuevo León, Tamaulipas"): Zacatecas es "Central Mexico" (America/Mexico_City).
   it("Zacatecas pertenece a 'Central Mexico' (America/Mexico_City)", () => {
     expect(regiones.get("America/Monterrey")).not.toMatch(/Zacatecas/);
     expect(timeZoneForCity("Zacatecas, ZAC")).toBe("America/Mexico_City");

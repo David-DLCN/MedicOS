@@ -1,6 +1,6 @@
 # 001 · Zona horaria IANA por consultorio
 
-**Fecha:** 2026-12-04 · **Estado:** propuesta (T-001) · **Afecta a:** dominio, backend-supabase, frontend, qa
+**Fecha:** 2026-12-04 · **Estado:** aceptada (T-001) · **Afecta a:** dominio, backend-supabase, frontend, qa
 
 ## Contexto
 
@@ -51,9 +51,9 @@
    | `America/Ojinaga` | UTC−6, verano de EE. UU. | (frontera de CHIH; sin ciudad en el catálogo) |
    | `America/Chihuahua` | UTC−6 fijo | Resto de CHIH |
    | `America/Matamoros` | UTC−6, verano de EE. UU. | Reynosa, Matamoros, Nuevo Laredo, Río Bravo (TAMPS); Piedras Negras, Acuña (COAH) |
-   | `America/Monterrey` | UTC−6 fijo | N.L., resto de COAH y TAMPS, DGO, ZAC |
+   | `America/Monterrey` | UTC−6 fijo | N.L., resto de COAH y TAMPS, DGO |
    | `America/Bahia_Banderas` | UTC−6 fijo | Bahía de Banderas |
-   | `America/Mexico_City` | UTC−6 fijo | Centro y sur (resto de estados) |
+   | `America/Mexico_City` | UTC−6 fijo | Centro y sur (resto de estados, incluido ZAC) |
    | `America/Merida` | UTC−6 fijo | YUC, CAMP |
    | `America/Cancun` | UTC−5 fijo | Q. ROO |
 

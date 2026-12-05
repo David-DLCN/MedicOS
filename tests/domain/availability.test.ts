@@ -63,10 +63,8 @@ describe("availableDays: domingo de cambio de horario", () => {
     expect(dia.slots[0]!.toISOString()).toBe("2026-11-01T17:00:00.000Z");
   });
 
-  // Solicitud a `dominio` (severidad baja): con un horario que cruza la hora inexistente
-  // (p. ej. 01:00-04:00 el domingo de primavera), 02:00 y 03:00 de reloj dan el mismo
-  // instante y el widget recibiría horarios repetidos. Basta deduplicar por instante en
-  // `availableDays`. Al corregir, cambiar `it.fails` por `it`.
+  // Con un horario que cruza la hora inexistente (01:00-04:00 el domingo de primavera),
+  // 02:00 y 03:00 de reloj dan el mismo instante: `availableDays` lo ofrece una sola vez.
   it("un horario que cruza la hora inexistente (01:00-04:00) no repite instantes", () => {
     const dia = availableDays({
       ...opciones("2026-03-08T20:00:00Z"),
