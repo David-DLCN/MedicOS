@@ -63,8 +63,10 @@ create policy "access_log: el médico ve su bitácora" on public.access_log
 -- security definer de este archivo.
 revoke all on public.access_log from public, anon, authenticated;
 grant select on public.access_log to authenticated;
-revoke truncate on public.access_log from service_role;
-revoke all on sequence public.access_log_id_seq from public, anon, authenticated;
+-- service_role solo lee: no escribe ni borra directo (la purga corre como
+-- dueño dentro de purge_access_log, security definer).
+revoke insert, update, delete, truncate, references, trigger on public.access_log from service_role;
+revoke all on sequence public.access_log_id_seq from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 3. Conservación y protección (aplica también al dueño y a service_role)

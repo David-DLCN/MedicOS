@@ -16,6 +16,7 @@ import type {
 } from "@/lib/domain/types";
 
 import { DEFAULT_SCHEDULE, normalizeSchedule } from "@/lib/domain/booking";
+import type { ActivityAction, ActivityEntity, ActivityEntry, ActivityOrigin } from "@/lib/domain/activity";
 import { DEFAULT_TIME_ZONE, isClinicTimeZone, type ClinicTimeZone } from "@/lib/domain/time-zones";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come untyped from PostgREST */
@@ -179,5 +180,42 @@ export function toInvoice(row: Row): Invoice {
     },
     subtotal: { amount: row.subtotal_amount, currency: row.currency },
     isrWithheld: row.isr_withheld,
+  };
+}
+
+const ACTIVITY_ACTIONS: readonly ActivityAction[] = ["view", "create", "update", "delete"];
+const ACTIVITY_ENTITIES: readonly ActivityEntity[] = ["patient", "appointment", "transaction", "invoice"];
+const ACTIVITY_ORIGINS: readonly ActivityOrigin[] = ["app", "public_booking", "booking_link", "invoice_link", "system"];
+
+function oneOf<T extends string>(allowed: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value);
+}
+
+/**
+ * access_log row -> ActivityEntry. `names` maps patient id -> display name
+ * (resolved separately; the log never stores names). A value outside the known
+ * sets (a newer database) is logged by column only and the line is dropped.
+ */
+export function toActivityEntry(
+  row: Row,
+  currentUserId: string | null,
+  names: ReadonlyMap<string, string>,
+): ActivityEntry | null {
+  if (!oneOf(ACTIVITY_ACTIONS, row.action) || !oneOf(ACTIVITY_ENTITIES, row.entity) || !oneOf(ACTIVITY_ORIGINS, row.origin)) {
+    console.error("[data] access_log: unknown action, entity or origin; line skipped.");
+    return null;
+  }
+  const patientId: string | null = row.patient_id ?? null;
+  return {
+    id: String(row.id),
+    occurredAt: iso(row.occurred_at)!,
+    action: row.action,
+    entity: row.entity,
+    entityId: row.entity_id,
+    patientId,
+    origin: row.origin,
+    byCurrentUser: currentUserId !== null && row.actor_user_id === currentUserId,
+    changedFields: Array.isArray(row.changed_fields) ? row.changed_fields.map(String) : [],
+    patientName: patientId ? (names.get(patientId) ?? null) : null,
   };
 }
