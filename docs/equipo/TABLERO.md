@@ -22,7 +22,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | en revisión |
 | T-008 | Monitoreo de errores | seguridad | — | Cuenta de Sentry (dueño del producto) | P0 | bloqueada |
 | T-009 | Bitácora de acceso a pacientes y expedientes (lecturas y cambios, 5 años, Ajustes › Actividad). Plan: ADR 002 y `entregas/T-009-arquitecto.md` | backend-supabase | seguridad | — | P0 | en curso |
-| T-009.1 | Migración `access_log`: tabla append-only con RLS, triggers en pacientes/citas/cobros/facturas, `record_view`, funciones públicas `volatile` con registro, purga de 5 años | backend-supabase | seguridad | — | P0 | pendiente |
+| T-009.1 | Migración `access_log`: tabla append-only con RLS, triggers en pacientes/citas/cobros/facturas, `record_view`, funciones públicas `volatile` con registro, purga de 5 años | backend-supabase | seguridad | — | P0 | en revisión |
 | T-009.2 | `src/lib/domain/activity.ts`: tipos y `queryActivity` puro | dominio | qa | — | P0 | en revisión |
 | T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | pendiente |
 | T-009.4 | Pantalla Ajustes › Actividad y `recordView` en ficha, detalle de cita y recibo | frontend | — | T-009.2, T-009.3 | P0 | pendiente |

@@ -18,6 +18,7 @@ import {
   getPracticeContext,
   listAppointmentsForPatient,
   listTransactionsForAppointments,
+  recordView,
 } from "@/lib/data/repository";
 import { ageOn } from "@/lib/domain/dates";
 import { canIssueReceipt, receiptHref } from "@/lib/domain/receipts";
@@ -42,6 +43,7 @@ export default async function AppointmentDetailPage({ params }: { params: Params
   const { appointmentId } = await params;
   const appointment = await getAppointment(appointmentId);
   if (!appointment) notFound();
+  await recordView("appointment", appointment.id);
 
   const now = getNow();
   const [context, patient, history] = await Promise.all([

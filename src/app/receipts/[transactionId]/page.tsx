@@ -12,6 +12,7 @@ import {
   getPatient,
   getPracticeContext,
   getTransaction,
+  recordView,
 } from "@/lib/data/repository";
 import { patientName } from "@/lib/domain/lookup";
 import { formatMxPhone } from "@/lib/domain/phone";
@@ -44,6 +45,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
     getPatient(transaction.patientId),
   ]);
   if (!appointment || !patient) notFound();
+  await recordView("transaction", transaction.id);
 
   const { doctor, clinic, consultationTypes } = context;
   const consultation = consultationTypes.find((type) => type.id === appointment.consultationTypeId);

@@ -16,6 +16,7 @@ import {
   listAppointmentsForPatient,
   listDocumentsForPatient,
   listTransactionsForAppointments,
+  recordView,
 } from "@/lib/data/repository";
 import { PatientDocuments } from "@/features/documents/patient-documents";
 import { ageOn } from "@/lib/domain/dates";
@@ -45,6 +46,7 @@ export default async function PatientProfilePage({ params }: { params: Params })
   const { patientId } = await params;
   const patient = await getPatient(patientId);
   if (!patient) notFound();
+  await recordView("patient", patient.id);
 
   const now = getNow();
   const [context, appointments, storedDocuments] = await Promise.all([
@@ -94,6 +96,13 @@ export default async function PatientProfilePage({ params }: { params: Params })
           <Badge tone={summary.isActive ? "primary" : "neutral"} dot>
             {summary.isActive ? "Activo" : "Inactivo"}
           </Badge>
+          <Link
+            href={`/settings/activity?paciente=${patient.id}`}
+            prefetch={false}
+            className="inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline"
+          >
+            Ver actividad
+          </Link>
         </div>
       </div>
 
