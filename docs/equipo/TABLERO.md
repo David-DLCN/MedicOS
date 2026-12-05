@@ -26,7 +26,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-009.2 | `src/lib/domain/activity.ts`: tipos y `queryActivity` puro | dominio | qa | — | P0 | en revisión |
 | T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | en revisión |
 | T-009.4 | Pantalla Ajustes › Actividad y `recordView` en ficha, detalle de cita y recibo | frontend | — | T-009.2, T-009.3 | P0 | en revisión |
-| T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | pendiente |
+| T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | en revisión |
 | T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | pendiente |
 | T-009.7 | README y docs con la bitácora (después del commit) | arquitecto | — | T-009.6 | P1 | pendiente |
 | T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
