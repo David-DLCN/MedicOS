@@ -79,10 +79,8 @@ select cron.schedule('purge-access-log', '15 3 * * *', 'select public.purge_acce
 
 - Hasta que se active `pg_cron` la purga no corre. No hay prisa: lo primero vence en diciembre de
   2031.
-- `service_role` conserva `insert`/`update`/`delete` sobre la tabla, como dice el plan. Los triggers
-  bloquean `update` y el borrado de lo reciente, pero podría **agregar** líneas. Si `seguridad`
-  prefiere, una migración posterior puede quitarle `insert`, `update` y `delete` (la purga corre
-  como dueño y no los necesita).
+- ~~`service_role` conserva `insert`/`update`/`delete`~~ Resuelto en T-009.3 (ver abajo): la misma
+  migración ya se los quita.
 - La ventana de duplicados no usa candado: dos peticiones exactamente simultáneas pueden dejar dos
   lecturas. Es inofensivo.
 - `booking_view` y `self_invoice_context` ya no son `stable`: solo funcionan por `rpc` (POST), que es
@@ -105,3 +103,69 @@ T-009 sin la migración falla en las fichas, porque `record_view` no existe.
 
 **Preguntas para el dueño del producto:** activar `pg_cron` en Supabase (Database › Extensions) antes
 del lanzamiento y correr el comando de arriba.
+
+## T-009.3 · Capa de datos (`listActivity`, `recordView`)
+
+**Estado:** en revisión. Sin commit propio (los archivos ya entraron en los commits `wip(T-009)` del
+líder técnico; la migración sigue sin aplicarse en ningún lado).
+**Archivos:** `src/lib/data/types.ts`, `src/lib/data/repository.ts`, `src/lib/data/supabase/source.ts`,
+`src/lib/data/supabase/mappers.ts`, `src/lib/data/mock/activity.ts` (nuevo), `src/lib/data/mock/source.ts`
+y un ajuste a `supabase/migrations/20261207000000_access_log.sql`.
+
+**Qué hice:**
+
+- `DataSource`: `listActivity(query): Promise<ActivityPage>` y `recordView(entity, id): Promise<void>`,
+  firmas del contrato. `repository.ts` exporta `listActivity`, `recordView` (envuelto en `cache()`) y
+  reexporta `ActivityEntry`, `ActivityKind`, `ActivityPage`, `ActivityQuery` y `ViewableEntity`.
+- Supabase, `listActivity`: valida antes de consultar (`limit` < 1, `before` no numérico o `patientId`
+  que no es uuid → página vacía, igual que `queryActivity`); tope de 200 por página. Pide
+  `limit + 1` filas ordenadas por `id` desc con los filtros del contrato (`views` → `action = view`,
+  `changes` → `action <> view`, `patient_id`, `id < before`). `nextCursor` sale de las filas crudas
+  (id de la fila `limit` si hubo una más), así una línea descartada por el mapper no rompe la
+  paginación. Nombres con un segundo `select("id, first_name, last_name")` sobre `patients` (por
+  lotes de 150; RLS limita al consultorio); paciente borrado → `patientName: null`. `byCurrentUser`
+  compara `actor_user_id` con `auth.getUser()`.
+- `toActivityEntry(row, currentUserId, names)`: valida `action`, `entity` y `origin`; un valor
+  desconocido → `console.error` sin datos de la fila y la línea se descarta. Ids `bigint` → texto.
+- Supabase, `recordView`: id que no es uuid → no hace nada; si no, `rpc("record_view")` y **un error
+  se lanza** (la página falla; no hay lectura sin registro).
+- Demo: `generateSampleActivity(dataset)` con su propio flujo aleatorio (semilla 20261113),
+  determinista y derivado del conjunto ficticio: alta de paciente con la primera cita (origen
+  `public_booking` si fue reserva en línea), alta de cita (`public_booking` o `app`), vista del enlace
+  de reserva (`booking_link`), cobro prepagado (`system`), ficha abierta antes de cada consulta
+  completada, cita `update {status}` al terminar, cobro creado, algunas vistas del recibo, faltas,
+  cancelaciones (parte por enlace: `update {cancelled_at,status}` con `booking_link`), reembolsos y,
+  por cada factura, vista `invoice_link` + factura creada. `byCurrentUser` solo en origen `app`.
+  `recordView` en demo no hace nada; `listActivity` = `queryActivity(bitácora, query)`.
+- Migración: a `service_role` se le quitan `insert`, `update`, `delete`, `truncate`, `references`
+  y `trigger` sobre `access_log`, y todo sobre la secuencia. Conserva `select`. La purga sigue
+  funcionando porque `purge_access_log` es `security definer` y corre como dueño.
+
+**Desviación (volumen de la demo):** la ventana es de 30 días, pero el conjunto ficticio genera ~1 385
+líneas en ese plazo. Respeté el tope de **800** (se quedan las más recientes), así que la demo cubre
+del **23 de octubre al 9 de noviembre** (~17 días). Si se prefiere cubrir los 30 días, basta con subir
+`MAX_ENTRIES` en `mock/activity.ts` a ~1 400 o bajar la densidad de las líneas opcionales.
+
+**Cómo lo verifiqué:**
+
+- `npx tsc --noEmit`: **sin errores** (los archivos de T-009.4 ya compilan con estas funciones).
+- `npm run lint`: limpio. `npm test`: **299/299**. `MEDICOS_REQUIRE_DB=1 npm run test:db`: 6 archivos,
+  **292/292**.
+- Bitácora demo (script temporal, ya borrado): 800 líneas, idéntica en dos ejecuciones, ids
+  crecientes con la hora, ninguna después de `DEMO_NOW`, todas con nombre del conjunto;
+  `queryActivity({ kind: "all", limit: 50 })` → primera `"800"`, cursor `"751"`.
+- Postgres 16 temporal (stub + 6 migraciones + seed; ya borrado), como `service_role`: `select` sí;
+  `insert`, `update`, `delete` y `truncate` → `permission denied`; `purge_access_log()` con una fila
+  de hace 5 años y 1 día → 1, segunda llamada → 0.
+
+**Pendiente / riesgos:**
+
+- `listActivity` hace 3 peticiones (bitácora, usuario, nombres). Con páginas de 50 es poco.
+- Si `record_view` no existe (código desplegado sin la migración), las fichas, citas y recibos
+  fallan a propósito: aplicar la migración antes o junto con el despliegue (ya estaba indicado).
+
+**Para `seguridad` (T-009.6):** revisar que el fallo cerrado de `recordView` y que el mapper no
+registre valores de la fila; y el recorte de permisos de `service_role`.
+
+**Orden para el dueño del producto:** sin cambios: `20261207000000_access_log.sql` después de
+`20261206000000_restrict_doctor_clinic_updates.sql`, antes o junto con el despliegue de T-009.

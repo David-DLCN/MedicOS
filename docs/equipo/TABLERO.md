@@ -24,7 +24,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-009 | Bitácora de acceso a pacientes y expedientes (lecturas y cambios, 5 años, Ajustes › Actividad). Plan: ADR 002 y `entregas/T-009-arquitecto.md` | backend-supabase | seguridad | — | P0 | en curso |
 | T-009.1 | Migración `access_log`: tabla append-only con RLS, triggers en pacientes/citas/cobros/facturas, `record_view`, funciones públicas `volatile` con registro, purga de 5 años | backend-supabase | seguridad | — | P0 | en revisión |
 | T-009.2 | `src/lib/domain/activity.ts`: tipos y `queryActivity` puro | dominio | qa | — | P0 | en revisión |
-| T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | pendiente |
+| T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | en revisión |
 | T-009.4 | Pantalla Ajustes › Actividad y `recordView` en ficha, detalle de cita y recibo | frontend | — | T-009.2, T-009.3 | P0 | en revisión |
 | T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | pendiente |
 | T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | pendiente |
