@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # El lockfile se generó con npm 11 (npm 10 falla al resolver los peers de este repo).
+      - run: npm install -g npm@11
+      - run: npm ci
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      # Postgres 16 viene en la imagen ubuntu-latest; el arnés crea uno temporal,
+      # aplica las migraciones y lo borra. Si no lo encontrara, falla en vez de omitir.
+      - name: Pruebas de base de datos (RLS y migraciones)
+        run: npm run test:db
+        env:
+          MEDICOS_REQUIRE_DB: "1"
+
+      - name: Build
+        run: npm run build
