@@ -24,6 +24,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-009 | Bitácora de acceso a pacientes y expedientes | backend-supabase | seguridad | — | P0 | pendiente |
 | T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
 | T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
+| T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
