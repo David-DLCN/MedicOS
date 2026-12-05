@@ -26,6 +26,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
 | T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | en revisión |
 | T-022 | Pruebas de `buildSampleRows`, `toTimeZone`/`toPublicClinic` (mappers) y `formatDate`/`formatTime` con zona | qa | backend-supabase | — | P1 | pendiente |
+| T-023 | Endurecer tokens públicos y coherencia de paciente entre cita, cobro y factura; cerrar una función interna (hallazgos menores de seguridad en T-021) | backend-supabase | seguridad, qa | — | P2 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
