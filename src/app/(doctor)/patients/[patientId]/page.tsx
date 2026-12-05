@@ -27,10 +27,8 @@ import { capitalize, formatAmount, formatDate, formatMoney, formatNumber, format
 
 type Params = Promise<{ patientId: string }>;
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const patient = await getPatient((await params).patientId);
-  return { title: patient ? patientName(patient) : "Paciente" };
-}
+// Título genérico: el nombre del paciente solo se muestra tras registrar la lectura en la bitácora.
+export const metadata: Metadata = { title: "Paciente" };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

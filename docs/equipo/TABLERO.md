@@ -27,7 +27,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | en revisión |
 | T-009.4 | Pantalla Ajustes › Actividad y `recordView` en ficha, detalle de cita y recibo | frontend | — | T-009.2, T-009.3 | P0 | en revisión |
 | T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | en revisión |
-| T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | pendiente |
+| T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | en revisión |
 | T-009.7 | README y docs con la bitácora (después del commit) | arquitecto | — | T-009.6 | P1 | pendiente |
 | T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
 | T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
@@ -36,6 +36,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-023 | Endurecer tokens públicos y coherencia de paciente entre cita, cobro y factura; cerrar una función interna (hallazgos menores de seguridad en T-021) | backend-supabase | seguridad, qa | — | P2 | pendiente |
 | T-024 | Exportar la bitácora de acceso de un consultorio (para auditoría) | backend-supabase | frontend, seguridad | T-009 | P2 | pendiente |
 | T-025 | Decidir qué pasa con la bitácora y el expediente al cerrar la cuenta de un médico (exportación previa) | arquitecto | seguridad | T-009 | P2 | pendiente |
+| T-026 | Límites de frecuencia en las páginas de enlaces públicos (cita, calendario de la cita y autofactura) | backend-supabase | seguridad | — | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 

@@ -21,10 +21,8 @@ import { formatDate, formatMoney, formatTime, formatCalendarDate } from "@/lib/f
 
 type Params = Promise<{ transactionId: string }>;
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const transaction = await getTransaction((await params).transactionId);
-  return { title: transaction ? `Recibo ${receiptNumber(transaction)}` : "Recibo" };
-}
+// Título genérico: no se lee el cobro antes de registrar la lectura en la bitácora.
+export const metadata: Metadata = { title: "Recibo" };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
