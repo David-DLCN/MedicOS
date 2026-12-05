@@ -26,3 +26,5 @@ abren con 200; cero errores/avisos de consola (sin violaciones de CSP). Capturas
 ## Pendiente / notas
 - No pude probar contra Supabase real (solo demo): `recordView` en demo no hace nada.
 - Para qa: comprobar a mano que el prefetch no crea lecturas en modo Supabase.
+
+- Hallazgo bajo de seguridad: títulos de ficha de paciente, detalle de cita y recibo ahora son genéricos (`metadata` estática, sin leer datos antes de `recordView`).

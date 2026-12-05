@@ -232,6 +232,10 @@ begin
     return;
   end if;
 
+  -- Candado por entidad (semilla 2) hasta el fin de la transacción: lecturas
+  -- simultáneas de la misma entidad se ordenan y solo una pasa la ventana.
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 2));
+
   if exists (
     select 1 from public.access_log l
     where l.entity_id = p_id and l.entity = p_entity and l.action = 'view'
@@ -267,6 +271,11 @@ as $$
 declare
   v_actor uuid := auth.uid();
 begin
+  -- Candado por entidad (semilla 1; book_appointment usa la 0 con el id del
+  -- médico) hasta el fin de la transacción: llamadas simultáneas se ordenan y
+  -- solo la primera escribe dentro de la ventana.
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 1));
+
   if exists (
     select 1 from public.access_log l
     where l.entity_id = p_id and l.entity = p_entity and l.action = 'view'
@@ -289,6 +298,8 @@ $$;
 -- en la cláusula SET de la función (equivale a set_config(..., true) al
 -- empezar, pero Postgres lo restaura al salir: no se queda en la transacción).
 -- "create or replace" con la misma firma conserva los permisos existentes.
+-- Las cuatro funciones recreadas aquí pasan a search_path = '' (todo va
+-- calificado con public.; lo de pg_catalog se sigue resolviendo).
 
 -- Reserva. Devuelve el token del enlace privado de la cita.
 -- Errores (mensaje): consent_required, doctor_not_found, type_not_found, invalid_name,
@@ -309,7 +320,7 @@ returns uuid
 language plpgsql
 volatile
 security definer
-set search_path = public
+set search_path = ''
 set medicos.access_origin = 'public_booking'
 as $$
 declare
@@ -409,7 +420,7 @@ returns text
 language plpgsql
 volatile
 security definer
-set search_path = public
+set search_path = ''
 set medicos.access_origin = 'booking_link'
 as $$
 declare
@@ -441,7 +452,7 @@ returns jsonb
 language plpgsql
 volatile
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_result jsonb;
@@ -508,7 +519,7 @@ returns table (
 language plpgsql
 volatile
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_transaction uuid;

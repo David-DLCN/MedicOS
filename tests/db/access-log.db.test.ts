@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   A,
   B,
@@ -6,9 +6,11 @@ import {
   as,
   bookingArgs,
   closePool,
+  concurrently,
   dbAvailable,
   errorOf,
   futureWednesday,
+  getPool,
   widenBookingHorizon,
   type Actor,
   type Session,
@@ -426,6 +428,89 @@ describe.skipIf(!dbAvailable())("Bitácora: record_view (lecturas en la app)", (
     escenario(anon, async ({ s }) => {
       expect(await errorOf(s, "select public.record_view('patient', $1)", [B_PATIENT])).toMatch(/permission denied/);
     }));
+});
+
+// Concurrencia real: varias conexiones, cada una con su transacción confirmada. Usa datos
+// propios (paciente, cita y cobro con ids fijos `…0f0x`) para que la ventana anti-duplicado
+// no afecte a las demás pruebas, y los borra al terminar (también sus líneas de bitácora).
+describe.skipIf(!dbAvailable())("Bitácora: lecturas simultáneas (varias conexiones)", () => {
+  const N = 20;
+  const CB = {
+    patient: "b0000000-0000-4000-8000-000000000f01",
+    appt: "b0000000-0000-4000-8000-000000000f02",
+    token: "b0000000-0000-4000-8000-000000000f03",
+    tx: "b0000000-0000-4000-8000-000000000f04",
+    invoice: "b0000000-0000-4000-8000-000000000f05",
+  };
+  const CA = { patient: "a0000000-0000-4000-8000-000000000f01" };
+
+  async function limpiar() {
+    const c = await getPool().connect();
+    try {
+      await c.query("begin");
+      await c.query("delete from public.transactions where id = $1", [CB.tx]);
+      await c.query("delete from public.appointments where id = $1", [CB.appt]);
+      await c.query("delete from public.patients where id = any($1)", [[CB.patient, CA.patient]]);
+      await c.query("alter table public.access_log disable trigger user");
+      await c.query("delete from public.access_log where patient_id = any($1) or entity_id = any($2)", [
+        [CB.patient, CA.patient],
+        [CB.patient, CA.patient, CB.appt, CB.tx],
+      ]);
+      await c.query("alter table public.access_log enable trigger user");
+      await c.query("commit");
+    } catch (e) {
+      await c.query("rollback").catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
+  beforeAll(async () => {
+    await limpiar();
+    const pool = getPool();
+    await pool.query(
+      `insert into public.patients (id, doctor_id, first_name, last_name, date_of_birth) values
+         ($1, $3, 'Concurrente', 'Beta', '1980-01-01'), ($2, $4, 'Concurrente', 'Alfa', '1980-01-01')`,
+      [CB.patient, CA.patient, B.doctor, A.doctor],
+    );
+    await pool.query(
+      `insert into public.appointments (id, doctor_id, patient_id, consultation_type_id, starts_at, ends_at, status, channel, booking_token)
+       values ($1, $2, $3, $4, '2026-01-14 17:00+00', '2026-01-14 17:30+00', 'completed', 'phone', $5)`,
+      [CB.appt, B.doctor, CB.patient, B_TYPE, CB.token],
+    );
+    await pool.query(
+      `insert into public.transactions (id, doctor_id, appointment_id, patient_id, amount, status, method, invoice_token)
+       values ($1, $2, $3, $4, 100000, 'paid', 'card', $5)`,
+      [CB.tx, B.doctor, CB.appt, CB.patient, CB.invoice],
+    );
+  });
+  afterAll(limpiar);
+
+  const lecturas = async (entidad: string, id: string) =>
+    (
+      await getPool().query(
+        "select origin, actor_user_id from public.access_log where action = 'view' and entity = $1 and entity_id = $2",
+        [entidad, id],
+      )
+    ).rows;
+
+  it(`${N} llamadas simultáneas a booking_view con el mismo token dejan exactamente 1 lectura`, async () => {
+    const res = await concurrently(N, { role: "anon" }, "select public.booking_view($1) as v", [CB.token]);
+    expect(res.every((r) => r[0].v !== null)).toBe(true);
+    expect(await lecturas("appointment", CB.appt)).toEqual([{ origin: "booking_link", actor_user_id: null }]);
+  });
+
+  it(`${N} llamadas simultáneas a self_invoice_context con el mismo token dejan exactamente 1 lectura`, async () => {
+    const res = await concurrently(N, { role: "anon" }, "select * from public.self_invoice_context($1)", [CB.invoice]);
+    expect(res.every((r) => r.length === 1)).toBe(true);
+    expect(await lecturas("transaction", CB.tx)).toEqual([{ origin: "invoice_link", actor_user_id: null }]);
+  });
+
+  it(`${N} llamadas simultáneas a record_view del médico A sobre la misma ficha dejan exactamente 1 lectura`, async () => {
+    await concurrently(N, { role: "authenticated", sub: A.user }, "select public.record_view('patient', $1)", [CA.patient]);
+    expect(await lecturas("patient", CA.patient)).toEqual([{ origin: "app", actor_user_id: A.user }]);
+  });
 });
 
 describe.skipIf(!dbAvailable())("Bitácora: aislamiento entre consultorios", () => {

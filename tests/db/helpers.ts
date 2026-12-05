@@ -1,4 +1,4 @@
-import { Pool, type PoolClient, type QueryResult } from "pg";
+import { Client, Pool, type PoolClient, type QueryResult } from "pg";
 import { inject } from "vitest";
 
 export const A = {
@@ -84,7 +84,44 @@ export async function as<T>(actor: Actor, fn: (s: Session) => Promise<T>, prepar
   }
 }
 
-export const asA = <T>(fn: (s: Session) => Promise<T>, prepare?: (s: Session) => Promise<void>) =>
+/**
+ * Concurrencia real: abre `n` conexiones distintas, cada una con su transacción, rol y claims;
+ * lanza la misma consulta en todas a la vez (`Promise.all`) y CONFIRMA (commit). Lo que
+ * escriba queda en la base: quien lo use debe limpiar. Devuelve las filas de cada conexión.
+ */
+export async function concurrently(
+  n: number,
+  actor: Exclude<Actor, { role: "postgres" }>,
+  sql: string,
+  params: unknown[] = [],
+): Promise<Record<string, unknown>[][]> {
+  const conn = inject("db");
+  if (!conn) throw new Error("Sin base de datos de pruebas");
+  const clients = Array.from({ length: n }, () => new Client(conn));
+  try {
+    await Promise.all(clients.map((c) => c.connect()));
+    await Promise.all(
+      clients.map(async (c) => {
+        await c.query("begin");
+        await c.query(`set local role ${actor.role}`);
+        const claims = actor.role === "authenticated" ? { sub: actor.sub, role: "authenticated" } : { role: "anon" };
+        await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      }),
+    );
+    const results = await Promise.all(clients.map((c) => c.query(sql, params)));
+    await Promise.all(clients.map((c) => c.query("commit")));
+    return results.map((r) => r.rows);
+  } finally {
+    await Promise.all(
+      clients.map(async (c) => {
+        await c.query("rollback").catch(() => undefined);
+        await c.end().catch(() => undefined);
+      }),
+    );
+  }
+}
+
+export const asA =<T>(fn: (s: Session) => Promise<T>, prepare?: (s: Session) => Promise<void>) =>
   as({ role: "authenticated", sub: A.user }, fn, prepare);
 export const asB = <T>(fn: (s: Session) => Promise<T>, prepare?: (s: Session) => Promise<void>) =>
   as({ role: "authenticated", sub: B.user }, fn, prepare);
