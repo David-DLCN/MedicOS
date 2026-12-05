@@ -19,3 +19,5 @@
 **Solicitudes:** qa (T-001.5): corregir tipos en `tests/domain/availability.test.ts`; revisar visualmente `cita/[token]` y `facturar/[token]` con tokens reales.
 
 **Preguntas para el dueño del producto:** ¿la demo debe mostrar "hora de Monterrey" en vez de UTC?
+
+**Ajuste (aviso de zona):** el aviso ya no se muestra cuando la zona es `"UTC"` (demo). Componente único `src/components/ui/time-zone-note.tsx` (`TimeZoneNote`), usado en el widget (paso 2), `agendar` y `cita/[token]`. Verificado: tsc/lint/build limpios; Playwright en 390 y 1280 px, página del médico y `agendar` sin aviso y sin scroll horizontal. `cita/[token]` solo compila.
