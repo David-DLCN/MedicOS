@@ -16,6 +16,7 @@ import {
   listAppointmentsForPatient,
   listDocumentsForPatient,
   listTransactionsForAppointments,
+  recordView,
 } from "@/lib/data/repository";
 import { PatientDocuments } from "@/features/documents/patient-documents";
 import { ageOn } from "@/lib/domain/dates";
@@ -26,10 +27,8 @@ import { capitalize, formatAmount, formatDate, formatMoney, formatNumber, format
 
 type Params = Promise<{ patientId: string }>;
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const patient = await getPatient((await params).patientId);
-  return { title: patient ? patientName(patient) : "Paciente" };
-}
+// Título genérico: el nombre del paciente solo se muestra tras registrar la lectura en la bitácora.
+export const metadata: Metadata = { title: "Paciente" };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -45,6 +44,7 @@ export default async function PatientProfilePage({ params }: { params: Params })
   const { patientId } = await params;
   const patient = await getPatient(patientId);
   if (!patient) notFound();
+  await recordView("patient", patient.id);
 
   const now = getNow();
   const [context, appointments, storedDocuments] = await Promise.all([
@@ -94,6 +94,13 @@ export default async function PatientProfilePage({ params }: { params: Params })
           <Badge tone={summary.isActive ? "primary" : "neutral"} dot>
             {summary.isActive ? "Activo" : "Inactivo"}
           </Badge>
+          <Link
+            href={`/settings/activity?paciente=${patient.id}`}
+            prefetch={false}
+            className="inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline"
+          >
+            Ver actividad
+          </Link>
         </div>
       </div>
 

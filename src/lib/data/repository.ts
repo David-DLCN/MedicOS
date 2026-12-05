@@ -9,11 +9,19 @@ import "server-only";
 import { cache } from "react";
 import { DEMO_NOW, IS_LIVE } from "@/lib/config";
 import type { ID } from "@/lib/domain/types";
+import type { ActivityQuery, ViewableEntity } from "@/lib/domain/activity";
 import { mockSource } from "./mock/source";
 import { supabaseSource } from "./supabase/source";
 import type { DataSource, DateRange, DirectoryFilters, PracticeContext } from "./types";
 
 export type { DateRange, DirectoryFilters, PracticeContext, SelfInvoiceView } from "./types";
+export type {
+  ActivityEntry,
+  ActivityKind,
+  ActivityPage,
+  ActivityQuery,
+  ViewableEntity,
+} from "@/lib/domain/activity";
 
 const source: DataSource = IS_LIVE ? supabaseSource : mockSource;
 
@@ -51,6 +59,16 @@ export const listInvoices = () => source.listInvoices();
 export const listIntegrations = () => source.listIntegrations();
 export const getSelfInvoiceView = (token: string) => source.getSelfInvoiceView(token);
 export const listCalendarEvents = (range: DateRange) => source.listCalendarEvents(range);
+
+/** Access log of the practice (newest first). */
+export const listActivity = (query: ActivityQuery) => source.listActivity(query);
+/**
+ * Records a view of a detail screen. Memoized per request so `generateMetadata`
+ * and the page do not record it twice. Throws if it cannot be recorded.
+ */
+export const recordView: (entity: ViewableEntity, id: ID) => Promise<void> = cache(
+  (entity: ViewableEntity, id: ID) => source.recordView(entity, id),
+);
 
 // Patient-facing (public) data.
 export const listPublicDoctors = (filters: DirectoryFilters = {}) => source.listPublicDoctors(filters);

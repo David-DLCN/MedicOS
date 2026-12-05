@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ACCESS_LOG_RETENTION_YEARS } from "@/lib/domain/activity";
 
 export const metadata: Metadata = { title: "Aviso de privacidad" };
 
@@ -49,6 +50,16 @@ export default function PrivacyPage() {
         <p className="mt-1">
           Solo con el médico que elegiste. No los compartimos con otros médicos ni con terceros, salvo cuando una
           autoridad lo requiera conforme a la ley.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="font-semibold">¿Quién ha visto tus datos?</h2>
+        <p className="mt-1">
+          Registramos cuándo se consultan o modifican tus datos y cuándo se usan los enlaces de tu cita o de tu
+          factura. El registro solo anota qué se consultó o cambió y cuándo: no copia tu información ni guarda tu
+          dirección IP. No se puede editar y se conserva{" "}
+          <strong className="font-semibold">{ACCESS_LOG_RETENTION_YEARS} años</strong>.
         </p>
       </section>
 

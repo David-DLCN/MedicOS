@@ -12,6 +12,7 @@ import {
   getPatient,
   getPracticeContext,
   getTransaction,
+  recordView,
 } from "@/lib/data/repository";
 import { patientName } from "@/lib/domain/lookup";
 import { formatMxPhone } from "@/lib/domain/phone";
@@ -20,10 +21,8 @@ import { formatDate, formatMoney, formatTime, formatCalendarDate } from "@/lib/f
 
 type Params = Promise<{ transactionId: string }>;
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const transaction = await getTransaction((await params).transactionId);
-  return { title: transaction ? `Recibo ${receiptNumber(transaction)}` : "Recibo" };
-}
+// Título genérico: no se lee el cobro antes de registrar la lectura en la bitácora.
+export const metadata: Metadata = { title: "Recibo" };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -44,6 +43,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
     getPatient(transaction.patientId),
   ]);
   if (!appointment || !patient) notFound();
+  await recordView("transaction", transaction.id);
 
   const { doctor, clinic, consultationTypes } = context;
   const consultation = consultationTypes.find((type) => type.id === appointment.consultationTypeId);

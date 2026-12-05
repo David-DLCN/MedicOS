@@ -18,6 +18,7 @@ import {
   getPracticeContext,
   listAppointmentsForPatient,
   listTransactionsForAppointments,
+  recordView,
 } from "@/lib/data/repository";
 import { ageOn } from "@/lib/domain/dates";
 import { canIssueReceipt, receiptHref } from "@/lib/domain/receipts";
@@ -31,17 +32,14 @@ import { cn } from "@/lib/utils";
 
 type Params = Promise<{ appointmentId: string }>;
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { appointmentId } = await params;
-  const appointment = await getAppointment(appointmentId);
-  const patient = appointment ? await getPatient(appointment.patientId) : null;
-  return { title: patient ? `Cita · ${patientName(patient)}` : "Cita" };
-}
+// Título genérico: el nombre del paciente solo se muestra tras registrar la lectura en la bitácora.
+export const metadata: Metadata = { title: "Cita" };
 
 export default async function AppointmentDetailPage({ params }: { params: Params }) {
   const { appointmentId } = await params;
   const appointment = await getAppointment(appointmentId);
   if (!appointment) notFound();
+  await recordView("appointment", appointment.id);
 
   const now = getNow();
   const [context, patient, history] = await Promise.all([

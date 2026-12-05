@@ -8,6 +8,7 @@ import { integrations } from "@/lib/data/mock/seed";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ID } from "@/lib/domain/types";
 import { normalizeSchedule, type BookingView, type PublicDoctor } from "@/lib/domain/booking";
+import type { ActivityEntry, ActivityPage } from "@/lib/domain/activity";
 import {
   toAppointment,
   toCalendarEvent,
@@ -16,6 +17,7 @@ import {
   toDoctor,
   toInvoice,
   toPatient,
+  toActivityEntry,
   toPublicClinic,
   toTimeZone,
   toTransaction,
@@ -47,6 +49,26 @@ async function single<T>(query: Query, map: (row: Row) => T): Promise<T | null> 
   const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
   return data ? map(data) : null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** access_log ids are positive bigint: digits only, never above 2^63 - 1. */
+const LOG_ID = /^\d{1,19}$/;
+const BIGINT_MAX = BigInt("9223372036854775807");
+const isLogId = (value: string): boolean => LOG_ID.test(value) && BigInt(value) <= BIGINT_MAX;
+/** Upper bound for one page of the access log (the UI asks for ACTIVITY_PAGE_SIZE). */
+const MAX_ACTIVITY_LIMIT = 200;
+const EMPTY_ACTIVITY: ActivityPage = { entries: [], nextCursor: null };
+
+/** Display names of the given patients ("First Last"); missing ones are simply absent. */
+async function patientNames(db: Query, ids: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const batch of chunk(ids, 150)) {
+    const { data, error } = await db.from("patients").select("id, first_name, last_name").in("id", batch);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as Row[]) names.set(row.id, `${row.first_name} ${row.last_name}`.trim());
+  }
+  return names;
 }
 
 function rangeFilter(query: Query, column: string, range?: DateRange) {
@@ -150,6 +172,47 @@ export const supabaseSource: DataSource = {
           .range(from, to),
       toCalendarEvent,
     );
+  },
+  async listActivity(query): Promise<ActivityPage> {
+    // Same semantics as queryActivity (lib/domain/activity.ts); invalid input -> empty page.
+    const limit = Math.floor(query.limit);
+    if (!Number.isFinite(limit) || limit < 1) return EMPTY_ACTIVITY;
+    if (query.before !== undefined && !isLogId(query.before)) return EMPTY_ACTIVITY;
+    if (query.patientId !== undefined && !UUID.test(query.patientId)) return EMPTY_ACTIVITY;
+    const pageSize = Math.min(limit, MAX_ACTIVITY_LIMIT);
+
+    const db = await createSupabaseServerClient();
+    let request: Query = db
+      .from("access_log")
+      .select("id, occurred_at, action, entity, entity_id, patient_id, origin, actor_user_id, changed_fields");
+    if (query.kind === "views") request = request.eq("action", "view");
+    else if (query.kind === "changes") request = request.neq("action", "view");
+    if (query.patientId !== undefined) request = request.eq("patient_id", query.patientId);
+    if (query.before !== undefined) request = request.lt("id", query.before);
+    const { data, error } = await request.order("id", { ascending: false }).limit(pageSize + 1);
+    if (error) throw new Error(error.message);
+
+    const rows = ((data ?? []) as Row[]).slice(0, pageSize + 1);
+    const page = rows.slice(0, pageSize);
+    // Cursor from the raw rows, so a line dropped by the mapper never breaks pagination.
+    const last = page[page.length - 1];
+    const nextCursor = rows.length > pageSize && last ? String(last.id) : null;
+
+    const { data: auth } = await db.auth.getUser();
+    const patientIds = [...new Set(page.map((row) => row.patient_id).filter((id): id is string => typeof id === "string"))];
+    const names = await patientNames(db, patientIds);
+    const entries = page
+      .map((row) => toActivityEntry(row, auth.user?.id ?? null, names))
+      .filter((entry): entry is ActivityEntry => entry !== null);
+    return { entries, nextCursor };
+  },
+  async recordView(entity, id) {
+    // A non-uuid id cannot match any row (the page shows "not found" on its own).
+    if (!UUID.test(id)) return;
+    const db = await createSupabaseServerClient();
+    const { error } = await db.rpc("record_view", { p_entity: entity, p_id: id });
+    // Fail closed: no detail screen without its log line.
+    if (error) throw new Error(`record_view failed: ${error.message}`);
   },
   async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
     if (!/^[0-9a-f-]{36}$/i.test(token)) return null;

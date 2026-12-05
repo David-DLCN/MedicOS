@@ -19,6 +19,7 @@ import type {
 } from "@/lib/domain/types";
 import type { BookingView, BusyInterval, PublicDoctor, PublicDoctorSummary } from "@/lib/domain/booking";
 import type { TimeZone } from "@/lib/domain/time-zones";
+import type { ActivityPage, ActivityQuery, ViewableEntity } from "@/lib/domain/activity";
 
 export interface DateRange {
   from: Date;
@@ -68,6 +69,13 @@ export interface DataSource {
   getSelfInvoiceView(token: string): Promise<SelfInvoiceView | null>;
   /** Busy time imported from other calendars (.ics), overlapping the range. */
   listCalendarEvents(range: DateRange): Promise<CalendarEvent[]>;
+  /** Access log of the practice (newest first), filtered and paginated by id cursor. */
+  listActivity(query: ActivityQuery): Promise<ActivityPage>;
+  /**
+   * Records that the signed-in user opened a detail screen. Fails closed: if it
+   * cannot be recorded it throws, so the page is not shown without a log line.
+   */
+  recordView(entity: ViewableEntity, id: ID): Promise<void>;
 
   // Patient-facing (no login). Only public data; the database decides what is visible.
   listPublicDoctors(filters: DirectoryFilters): Promise<PublicDoctorSummary[]>;

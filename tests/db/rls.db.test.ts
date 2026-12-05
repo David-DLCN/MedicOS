@@ -318,6 +318,36 @@ describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", (
       expect(await errorOf(s, "select public.create_my_practice('Dr X', 'Dr.', '', '', 'Clínica', 'Tijuana')")).toMatch(/permission denied/);
     }));
 
+  it("anon no lee access_log directamente ni ejecuta las funciones de la bitácora", () =>
+    asAnon(async (s) => {
+      expect(await errorOf(s, "select * from public.access_log")).toMatch(/permission denied/);
+      for (const fn of [
+        "public.record_view('patient', gen_random_uuid())",
+        "public.purge_access_log()",
+        "public.access_log_write()",
+        "public.access_log_retention()",
+        "public.access_log_reject_change()",
+        "public.access_log_reject_recent_delete()",
+        "public.access_log_public_view(gen_random_uuid(), 'patient', gen_random_uuid(), null, 'app')",
+      ]) {
+        expect(await errorOf(s, `select ${fn}`), fn).toMatch(/permission denied/);
+      }
+    }));
+
+  it("el médico autenticado no puede ejecutar las funciones internas de la bitácora", () =>
+    asA(async (s) => {
+      for (const fn of [
+        "public.purge_access_log()",
+        "public.access_log_write()",
+        "public.access_log_retention()",
+        "public.access_log_reject_change()",
+        "public.access_log_reject_recent_delete()",
+        "public.access_log_public_view(gen_random_uuid(), 'patient', gen_random_uuid(), null, 'app')",
+      ]) {
+        expect(await errorOf(s, `select ${fn}`), fn).toMatch(/permission denied/);
+      }
+    }));
+
   it("el médico autenticado no puede ejecutar la función del trigger de slug", () =>
     asA(async (s) => {
       expect(await errorOf(s, "select public.doctors_default_slug()")).toMatch(/permission denied/);

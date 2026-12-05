@@ -10,6 +10,7 @@ export const SETTINGS_TABS = [
   { href: "/settings/consultations", label: "Consultas" },
   { href: "/settings/website", label: "Página web" },
   { href: "/settings/integrations", label: "Integraciones" },
+  { href: "/settings/activity", label: "Actividad" },
 ] as const;
 
 export function SettingsTabs() {

@@ -1,6 +1,8 @@
 /** Demo data source: the deterministic fictional dataset, no login. */
 import type { DataSource, DateRange, SelfInvoiceView } from "@/lib/data/types";
 import type { Invoice, PatientDocument } from "@/lib/domain/types";
+import { queryActivity, type ActivityEntry } from "@/lib/domain/activity";
+import { generateSampleActivity } from "./activity";
 import { generateSampleDocuments } from "./documents";
 import { generateDataset, type MockDataset } from "./generate";
 import { generateSampleInvoices } from "./invoices";
@@ -11,14 +13,18 @@ import type { BookingView, BusyInterval, PublicDoctorSummary } from "@/lib/domai
 import { addDays, startOfDay } from "@/lib/domain/dates";
 import { DEMO_TIME_ZONE } from "@/lib/domain/time-zones";
 
-let dataset: (MockDataset & { documents: PatientDocument[]; invoices: Invoice[] }) | null = null;
+let dataset:
+  | (MockDataset & { documents: PatientDocument[]; invoices: Invoice[]; activity: ActivityEntry[] })
+  | null = null;
 function data() {
   if (!dataset) {
     const generated = generateDataset();
+    const invoices = generateSampleInvoices(generated.transactions, generated.patients);
     dataset = {
       ...generated,
       documents: generateSampleDocuments(generated.appointments),
-      invoices: generateSampleInvoices(generated.transactions, generated.patients),
+      invoices,
+      activity: generateSampleActivity({ ...generated, invoices }),
     };
   }
   return dataset;
@@ -76,6 +82,12 @@ export const mockSource: DataSource = {
   async listCalendarEvents() {
     // The demo has no imported calendars (imports need an account).
     return [];
+  },
+  async listActivity(query) {
+    return queryActivity(data().activity, query);
+  },
+  async recordView() {
+    // The demo log is fixed: opening a screen does not add lines.
   },
   async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
     const { transactions, appointments, patients, invoices } = data();
