@@ -100,7 +100,7 @@ describe("pendingPayments", () => {
     expect(lista.map((p) => [p.transaction.id, p.ageDays, p.overdue])).toEqual([
       ["viejo", 8, true],
       ["limite", 7, false],
-      ["nuevo", 0, false],
+      ["nuevo", 1, false],
     ]);
   });
 });

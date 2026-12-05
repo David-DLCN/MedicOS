@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { BookingForm } from "@/features/booking/booking-form";
 import { getNow, getPublicDoctor } from "@/lib/data/repository";
 import { toISODate } from "@/lib/domain/dates";
-import { timeZoneLabel } from "@/lib/domain/time-zones";
+import { TimeZoneNote } from "@/components/ui/time-zone-note";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Confirma tu cita", robots: { index: false } };
@@ -51,7 +51,7 @@ export default async function BookPage({ params, searchParams }: { params: Param
             <span>
               {capitalize(formatDate(starts, "long", timeZone))} ·{" "}
               <span className="tabular font-medium">{formatTime(starts, timeZone)}</span> ({type.durationMinutes} min)
-              <span className="block text-xs text-muted">Horario en {timeZoneLabel(timeZone)}</span>
+              <TimeZoneNote timeZone={timeZone} block />
             </span>
           </p>
           <p className="flex items-start gap-2 text-muted">

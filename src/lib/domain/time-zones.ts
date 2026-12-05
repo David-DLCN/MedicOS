@@ -72,7 +72,7 @@ const STATE_ZONES: Record<string, ClinicTimeZone> = {
   TLAX: "America/Mexico_City",
   VER: "America/Mexico_City",
   YUC: "America/Merida",
-  ZAC: "America/Monterrey",
+  ZAC: "America/Mexico_City",
 };
 
 /** "City, ST" → zone, for border cities that follow US daylight-saving time and the like. */

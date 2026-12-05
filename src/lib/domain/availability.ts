@@ -48,12 +48,16 @@ export function availableDays(options: {
     const date = addDays(first, index, timeZone);
     const isoDate = toISODate(date, timeZone);
     const slots: Date[] = [];
+    // On the spring-forward day two clock times (02:00 and 03:00) are the same instant: keep it once.
+    const seen = new Set<number>();
     for (const [start, end] of schedule[String(localWeekday(date, timeZone))] ?? []) {
       const open = clockMinutes(start) ?? 0;
       const close = clockMinutes(end) ?? 0;
       // Walk the clock (not elapsed time) so a day with a time change keeps its wall-clock slots.
       for (let minute = open; minute + durationMinutes <= close; minute += stepMinutes) {
         const at = atClockTime(isoDate, minute, timeZone).getTime();
+        if (seen.has(at)) continue;
+        seen.add(at);
         if (at < earliest || at > latest) continue;
         if (busy.some(([bStart, bEnd]) => bStart < at + length && bEnd > at)) continue;
         slots.push(new Date(at));

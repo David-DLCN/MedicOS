@@ -7,7 +7,8 @@ import { buttonClasses } from "@/components/ui/button";
 import { availableDays } from "@/lib/domain/availability";
 import type { BusyInterval, PublicConsultationType, WeeklySchedule } from "@/lib/domain/booking";
 import { localHour } from "@/lib/domain/dates";
-import { timeZoneLabel, type TimeZone } from "@/lib/domain/time-zones";
+import { type TimeZone } from "@/lib/domain/time-zones";
+import { TimeZoneNote } from "@/components/ui/time-zone-note";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -189,7 +190,7 @@ export function BookingWidget({
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-muted">Horarios en {timeZoneLabel(timeZone)}.</p>
+        <TimeZoneNote timeZone={timeZone} plural />
         {!anyOpen ? (
           <p className="mt-3 text-sm text-muted">
             No hay horarios libres en los próximos {horizonDays} días para esta consulta. Prueba con otra o llama al

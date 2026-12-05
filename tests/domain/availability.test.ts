@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { BusyInterval } from "@/lib/domain/booking";
 import { availableDays, nextAvailable, slotStep } from "@/lib/domain/availability";
 import { wallClock } from "@/lib/domain/dates";
 import type { TimeZone } from "@/lib/domain/time-zones";
@@ -6,7 +7,7 @@ import type { TimeZone } from "@/lib/domain/time-zones";
 const now = new Date("2026-02-01T00:00:00Z");
 const base = {
   durationMinutes: 30,
-  busy: [],
+  busy: [] as BusyInterval[],
   now,
   noticeMinutes: 0,
   horizonDays: 400,
@@ -32,7 +33,7 @@ describe("slotStep", () => {
 });
 
 describe("availableDays: domingo de cambio de horario", () => {
-  const tz = "America/Tijuana";
+  const tz: TimeZone = "America/Tijuana";
   const opciones = (from: string) => ({
     ...base,
     schedule: DOMINGO_09_14,
@@ -66,7 +67,7 @@ describe("availableDays: domingo de cambio de horario", () => {
   // (p. ej. 01:00-04:00 el domingo de primavera), 02:00 y 03:00 de reloj dan el mismo
   // instante y el widget recibiría horarios repetidos. Basta deduplicar por instante en
   // `availableDays`. Al corregir, cambiar `it.fails` por `it`.
-  it.fails("un horario que cruza la hora inexistente (01:00-04:00) no repite instantes", () => {
+  it("un horario que cruza la hora inexistente (01:00-04:00) no repite instantes", () => {
     const dia = availableDays({
       ...opciones("2026-03-08T20:00:00Z"),
       schedule: { "0": [["01:00", "04:00"]] },
@@ -90,7 +91,7 @@ describe("availableDays: domingo de cambio de horario", () => {
 });
 
 describe("availableDays: reglas generales", () => {
-  const tz = "America/Monterrey";
+  const tz: TimeZone = "America/Monterrey";
   const lunes = { "1": [["09:00", "11:00"]] as [string, string][] };
   const from = new Date("2026-06-08T15:00:00Z"); // lunes 8 de junio, 09:00 en Monterrey
   const unDia = (extra: object = {}) =>
@@ -146,7 +147,7 @@ describe("availableDays: reglas generales", () => {
 });
 
 describe("nextAvailable", () => {
-  const tz = "America/Monterrey";
+  const tz: TimeZone = "America/Monterrey";
   const opts = {
     ...base,
     schedule: { "3": [["10:00", "11:00"]] as [string, string][] },

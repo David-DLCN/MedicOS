@@ -9,7 +9,7 @@ import { CancelBooking } from "@/features/booking/cancel-booking";
 import { IS_DEMO_DATA } from "@/lib/config";
 import { fullAddress } from "@/lib/domain/booking";
 import { getBooking, getNow } from "@/lib/data/repository";
-import { timeZoneLabel } from "@/lib/domain/time-zones";
+import { TimeZoneNote } from "@/components/ui/time-zone-note";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Tu cita", robots: { index: false } };
@@ -81,7 +81,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
             <span className={cancelled ? "text-muted line-through" : undefined}>
               {capitalize(formatDate(starts, "long", timeZone))} ·{" "}
               <span className="tabular font-medium">{formatTime(starts, timeZone)}</span>
-              <span className="block text-xs text-muted">Horario en {timeZoneLabel(timeZone)}</span>
+              <TimeZoneNote timeZone={timeZone} block />
             </span>
           </p>
           <p className="flex items-start gap-2 text-muted">

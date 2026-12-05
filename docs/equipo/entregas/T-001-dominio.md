@@ -98,3 +98,12 @@ Sin cambio de firma: `financeSummary`, `pendingPayments`, `revenueByMethod`, `st
   `tests/domain/dates.test.ts`, `availability.test.ts`, `time-zones.test.ts`.
 
 **Preguntas para el dueño del producto:** ninguna nueva.
+
+## Correcciones (T-001.2, pedidas por `qa`)
+
+- `availableDays` deduplica por instante dentro de cada día (conjunto `seen`): en el domingo de primavera
+  02:00 y 03:00 de reloj dan el mismo instante y solo se conserva uno. Se eligió deduplicar (y no saltar
+  horas de reloj inexistentes) porque no requiere detectar la hora inexistente; en días normales y en UTC
+  no hay instantes repetidos, así que nada cambia. Firma sin cambios.
+- `STATE_ZONES.ZAC` ahora es `America/Mexico_City` (zone1970.tab).
+- Pruebas `it.fails` correspondientes pasadas a `it`; `npm test` 280/280, eslint limpio.
