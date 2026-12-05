@@ -86,7 +86,7 @@ export async function as<T>(actor: Actor, fn: (s: Session) => Promise<T>, prepar
 
 /**
  * Concurrencia real: abre `n` conexiones distintas, cada una con su transacción, rol y claims;
- * lanza la misma consulta en todas a la vez (`Promise.all`) y CONFIRMA (commit). Lo que
+ * lanza la misma consulta en todas a la vez (`Promise.all`) y cada una CONFIRMA (commit) al terminar. Lo que
  * escriba queda en la base: quien lo use debe limpiar. Devuelve las filas de cada conexión.
  */
 export async function concurrently(
@@ -108,9 +108,15 @@ export async function concurrently(
         await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
       }),
     );
-    const results = await Promise.all(clients.map((c) => c.query(sql, params)));
-    await Promise.all(clients.map((c) => c.query("commit")));
-    return results.map((r) => r.rows);
+    // Cada conexión confirma en cuanto termina su consulta (si no, un candado de transacción la bloquearía para siempre).
+    const results = await Promise.all(
+      clients.map(async (c) => {
+        const r = await c.query(sql, params);
+        await c.query("commit");
+        return r.rows;
+      }),
+    );
+    return results;
   } finally {
     await Promise.all(
       clients.map(async (c) => {

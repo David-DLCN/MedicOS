@@ -68,6 +68,18 @@ valor: pasan el origen directo al ayudante.
 - `npx tsc --noEmit`: 5 errores, todos en archivos de T-009.4 (frontend) que se escriben en paralelo
   y esperan `recordView`/`listActivity` de T-009.3. Esta migración es solo SQL y no toca TypeScript.
 
+**Cambios por la revisión de seguridad (T-009.6), en el mismo archivo (aún sin aplicar):**
+
+- Anti-duplicado seguro ante concurrencia en `record_view` y en el ayudante de lecturas públicas:
+  un candado transaccional por entidad (con semilla distinta del candado por médico de
+  `book_appointment`) ordena las llamadas simultáneas antes de revisar la ventana.
+- `book_appointment`, `cancel_booking`, `booking_view` y `self_invoice_context` pasan a
+  `search_path = ''`. Todo ya iba calificado con `public.`; lo de `pg_catalog` se sigue resolviendo.
+- Verificación: `MEDICOS_REQUIRE_DB=1 npm run test:db` **297/297** (incluye las pruebas nuevas de
+  `qa`), `npm test` 310/310, `npx tsc --noEmit` limpio. A mano, en un Postgres 16 temporal: 20
+  sesiones en paralelo con lecturas que se solapan dejan **1** fila por origen; con la versión
+  anterior del archivo, 20.
+
 **Programar la purga si `pg_cron` se activa después** (SQL Editor de Supabase, con la sesión del
 dueño):
 
@@ -81,8 +93,7 @@ select cron.schedule('purge-access-log', '15 3 * * *', 'select public.purge_acce
   2031.
 - ~~`service_role` conserva `insert`/`update`/`delete`~~ Resuelto en T-009.3 (ver abajo): la misma
   migración ya se los quita.
-- La ventana de duplicados no usa candado: dos peticiones exactamente simultáneas pueden dejar dos
-  lecturas. Es inofensivo.
+- ~~La ventana de duplicados no usa candado~~ Resuelto en T-009.6 (ver abajo).
 - `booking_view` y `self_invoice_context` ya no son `stable`: solo funcionan por `rpc` (POST), que es
   lo que usa la app.
 
