@@ -25,12 +25,7 @@
 mismo arnés, fuera del repositorio; `npm audit` y `npm audit --omit=dev`.
 
 **Pendiente / riesgos (defensa en profundidad, prioridad baja):**
-- Los tokens de los enlaces públicos (cita y autofactura) deberían generarse siempre en la base y
-  no poder fijarse ni cambiarse desde la app.
-- Una función auxiliar del slug sigue disponible para usuarios con sesión y la app no la usa;
-  conviene retirarle el permiso.
-- Coherencia dentro del mismo consultorio: el paciente de un cobro o factura debería coincidir con
-  el de su cita o cobro.
+- Hallazgos menores de base de datos registrados como T-023 (P2). Detalle entregado al líder técnico.
 - Pruebas: agregar casos de referencias cruzadas que faltan (tipo de consulta, cobros y facturas,
   al crear y al editar), probar el `with check` de `clinics` por comportamiento y comprobar el tipo
   de error esperado (permiso denegado) en las pruebas de columnas.
@@ -39,9 +34,7 @@ mismo arnés, fuera del repositorio; `npm audit` y `npm audit --omit=dev`.
   desarrollo). `pg` no agrega ninguno.
 
 **Solicitudes a otros agentes:**
-- `backend-supabase` (tarea nueva, P2): tokens públicos generados e inmutables; retirar el permiso
-  de la función auxiliar del slug; llaves compuestas para la coherencia paciente-cita-cobro.
-  Detalle entregado al líder técnico.
+- `backend-supabase`: T-023 (P2). Detalle entregado al líder técnico.
 - `qa`: los casos de prueba y ajustes de CI de arriba (pueden entrar en T-005 o T-006).
 
 **Preguntas para el dueño del producto:** ninguna. Esta revisión no es asesoría legal.
