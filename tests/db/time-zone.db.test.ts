@@ -40,7 +40,9 @@ describe.skipIf(!dbAvailable())("Zona horaria del consultorio (migración clinic
 
     it("el consultorio rechaza una zona vacía (null)", () =>
       asOwner(async (s) => {
-        await errorOf(s, "update public.clinics set time_zone = null where id = $1", [A.clinic]);
+        expect(await errorOf(s, "update public.clinics set time_zone = null where id = $1", [A.clinic])).toMatch(
+          /null value in column "time_zone"|clinics_time_zone_allowed/,
+        );
       }));
 
     it.each(ZONES)("el consultorio acepta la zona '%s'", (zone) =>
@@ -187,7 +189,9 @@ describe.skipIf(!dbAvailable())("Zona horaria del consultorio (migración clinic
 
     it("una zona inválida no deja consultorio ni perfil a medias", () =>
       asC(async (s) => {
-        await errorOf(s, "select public.create_my_practice('Dr. Nuevo', 'Dr.', '', '', 'Consultorio', 'Tijuana', 'UTC')");
+        expect(
+          await errorOf(s, "select public.create_my_practice('Dr. Nuevo', 'Dr.', '', '', 'Consultorio', 'Tijuana', 'UTC')"),
+        ).toBe("invalid_time_zone");
         await s.query("reset role");
         const [{ n }] = await s.rows<{ n: string }>("select count(*) as n from public.clinics");
         expect(Number(n)).toBe(2);

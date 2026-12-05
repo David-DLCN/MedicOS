@@ -162,12 +162,10 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
 
     it("el médico no puede crear consultorios ni perfiles directamente (el alta va por la función)", () =>
       asA(async (s) => {
-        await errorOf(s, "insert into public.clinics (name) values ('Otro consultorio')");
-        await errorOf(
-          s,
-          "insert into public.doctors (user_id, clinic_id, full_name) values ($1, $2, 'Intruso')",
-          [A.user, B.clinic],
-        );
+        expect(await errorOf(s, "insert into public.clinics (name) values ('Otro consultorio')")).toMatch(/permission denied/);
+        expect(
+          await errorOf(s, "insert into public.doctors (user_id, clinic_id, full_name) values ($1, $2, 'Intruso')", [A.user, B.clinic]),
+        ).toMatch(/permission denied/);
       }));
 
     it("el médico no puede borrar su consultorio ni su perfil directamente", () =>
@@ -290,17 +288,21 @@ describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", (
 
   it("anon no puede crear consultorios ni perfiles", () =>
     asAnon(async (s) => {
-      await errorOf(s, "insert into public.clinics (name) values ('X')");
-      await errorOf(s, "insert into public.doctors (user_id, clinic_id, full_name) values ($1, $2, 'X')", [B.user, B.clinic]);
+      expect(await errorOf(s, "insert into public.clinics (name) values ('X')")).toMatch(/permission denied/);
+      expect(
+        await errorOf(s, "insert into public.doctors (user_id, clinic_id, full_name) values ($1, $2, 'X')", [B.user, B.clinic]),
+      ).toMatch(/permission denied/);
     }));
 
   it("anon no puede crear pacientes directamente", () =>
     asAnon(async (s) => {
-      await errorOf(
-        s,
-        "insert into public.patients (doctor_id, first_name, last_name, date_of_birth) values ($1, 'X', 'Y', '2000-01-01')",
-        [B.doctor],
-      );
+      expect(
+        await errorOf(
+          s,
+          "insert into public.patients (doctor_id, first_name, last_name, date_of_birth) values ($1, 'X', 'Y', '2000-01-01')",
+          [B.doctor],
+        ),
+      ).toMatch(/permission denied|row-level security/);
     }));
 
   it("anon no puede ejecutar las funciones internas ni el alta de consultorio", () =>

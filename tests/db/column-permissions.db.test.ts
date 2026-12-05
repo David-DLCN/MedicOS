@@ -61,7 +61,7 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
   describe("lo que nadie edita desde la app", () => {
     it("el médico no puede cambiar el consultorio de su perfil", () =>
       asA(async (s) => {
-        await errorOf(s, "update public.doctors set clinic_id = $1 where id = $2", [B.clinic, A.doctor]);
+        expect(await errorOf(s, "update public.doctors set clinic_id = $1 where id = $2", [B.clinic, A.doctor])).toMatch(/permission denied/);
         await s.query("reset role");
         const [row] = await s.rows<{ clinic_id: string }>("select clinic_id from public.doctors where id = $1", [A.doctor]);
         expect(row.clinic_id).toBe(A.clinic);
@@ -69,7 +69,7 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
 
     it("el médico no puede cambiar el usuario dueño de su perfil", () =>
       asA(async (s) => {
-        await errorOf(s, "update public.doctors set user_id = $1 where id = $2", [C.user, A.doctor]);
+        expect(await errorOf(s, "update public.doctors set user_id = $1 where id = $2", [C.user, A.doctor])).toMatch(/permission denied/);
         await s.query("reset role");
         const [row] = await s.rows<{ user_id: string }>("select user_id from public.doctors where id = $1", [A.doctor]);
         expect(row.user_id).toBe(A.user);
@@ -77,18 +77,18 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
 
     it("el médico no puede cambiar el identificador de su perfil", () =>
       asA(async (s) => {
-        await errorOf(s, "update public.doctors set id = gen_random_uuid() where id = $1", [A.doctor]);
+        expect(await errorOf(s, "update public.doctors set id = gen_random_uuid() where id = $1", [A.doctor])).toMatch(/permission denied/);
       }));
 
     it("el médico no puede cambiar el identificador de su consultorio", () =>
       asA(async (s) => {
-        await errorOf(s, "update public.clinics set id = gen_random_uuid() where id = $1", [A.clinic]);
+        expect(await errorOf(s, "update public.clinics set id = gen_random_uuid() where id = $1", [A.clinic])).toMatch(/permission denied/);
       }));
 
     it("el médico no puede cambiar la fecha de alta de su perfil ni de su consultorio", () =>
       asA(async (s) => {
-        await errorOf(s, "update public.doctors set created_at = now() where id = $1", [A.doctor]);
-        await errorOf(s, "update public.clinics set created_at = now() where id = $1", [A.clinic]);
+        expect(await errorOf(s, "update public.doctors set created_at = now() where id = $1", [A.doctor])).toMatch(/permission denied/);
+        expect(await errorOf(s, "update public.clinics set created_at = now() where id = $1", [A.clinic])).toMatch(/permission denied/);
       }));
 
     it("el médico no puede editar el consultorio de otro médico", () =>
@@ -158,6 +158,26 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
         expect(rows).toHaveLength(1);
         expect(rows[0].with_check).not.toBeNull();
       }));
+
+    // Con el permiso de columna concedido a propósito (solo dentro de la transacción revertida), el
+    // bloqueo ya no viene de los privilegios: lo da el `with check` de la política. La política deja
+    // pasar `using` (la fila es suya) y rechaza la fila nueva porque su id ya no es el del perfil.
+    // Ojo: en un update, Postgres también aplica a la fila nueva la política de lectura (select), que
+    // daría el mismo mensaje y taparía al `with check`. Por eso el escenario sustituye, solo en la
+    // transacción revertida, la política de lectura por una abierta: así solo el `with check` puede
+    // rechazar. El error de RLS ocurre antes que cualquier llave foránea, que se revisa después.
+    it("el `with check` de la política impide al médico cambiar el id de su consultorio aunque tuviera el permiso de columna", () =>
+      asA(
+        async (s) => {
+          const msg = await errorOf(s, "update public.clinics set id = gen_random_uuid() where id = $1", [A.clinic]);
+          expect(msg).toMatch(/new row violates row-level security policy/);
+        },
+        async (s) => {
+          await s.query("grant update (id) on public.clinics to authenticated");
+          await s.query('drop policy "clinic: el médico ve su consultorio" on public.clinics');
+          await s.query("create policy lectura_abierta_de_prueba on public.clinics for select to authenticated using (true)");
+        },
+      ));
 
     it("el vínculo del perfil con su consultorio y su usuario no cambia ni para el dueño de la tabla", () =>
       asOwner(async (s) => {
