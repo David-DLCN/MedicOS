@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { APPOINTMENT_STATUS, MODALITY_LABEL } from "@/features/appointments/labels";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import type { Appointment } from "@/lib/domain/types";
 import { capitalize, formatDate, formatTime } from "@/lib/format";
 
@@ -15,7 +16,7 @@ export interface UpcomingAppointmentRow {
   isToday: boolean;
 }
 
-export function UpcomingAppointments({ rows }: { rows: UpcomingAppointmentRow[] }) {
+export function UpcomingAppointments({ rows, timeZone }: { rows: UpcomingAppointmentRow[]; timeZone: TimeZone }) {
   return (
     <Card>
       <CardHeader
@@ -41,9 +42,9 @@ export function UpcomingAppointments({ rows }: { rows: UpcomingAppointmentRow[] 
                     className="-mx-5 flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-muted"
                   >
                   <div className="w-16 shrink-0">
-                    <p className="tabular text-sm font-semibold">{formatTime(appointment.startsAt)}</p>
+                    <p className="tabular text-sm font-semibold">{formatTime(appointment.startsAt, timeZone)}</p>
                     <p className="text-xs text-subtle">
-                      {isToday ? "Hoy" : capitalize(formatDate(appointment.startsAt, "short"))}
+                      {isToday ? "Hoy" : capitalize(formatDate(appointment.startsAt, "short", timeZone))}
                     </p>
                   </div>
                   <Avatar name={patientName} className="hidden sm:inline-flex" />

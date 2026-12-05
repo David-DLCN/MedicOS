@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { isKnownCity } from "@/lib/catalogs/mx-locations";
 import { isKnownSpecialty } from "@/lib/catalogs/medical-specialties";
 import { toE164Mx } from "@/lib/domain/phone";
+import { timeZoneForCity } from "@/lib/domain/time-zones";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface OnboardingState {
@@ -36,6 +37,8 @@ export async function createPractice(_: OnboardingState, form: FormData): Promis
     p_phone: phone,
     p_clinic_name: clinicName,
     p_city: city,
+    // Deduced from the city, never chosen by the doctor (ADR 001).
+    p_time_zone: timeZoneForCity(city),
   });
   if (error && !error.message.includes("practice already exists")) {
     console.error("[onboarding] create_my_practice:", error.message);

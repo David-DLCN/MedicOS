@@ -66,3 +66,75 @@ funciones de `public`). Datos ficticios. Lo borré al terminar.
   pasar `p_time_zone` en el onboarding.
 
 **Preguntas para el dueño del producto:** ninguna nueva.
+
+## T-001.3 · Fuentes de datos y server actions
+
+**Estado:** hecha (T-001.3 en revisión).
+**Archivos cambiados:** `src/lib/data/types.ts`, `src/lib/data/repository.ts`,
+`src/lib/data/mock/{seed,directory,source}.ts`, `src/lib/data/supabase/{mappers,source}.ts`,
+`src/features/booking/actions.ts`, `src/features/calendar-import/actions.ts`,
+`src/features/onboarding/{actions,sample-rows,sample-data}.ts`, `src/features/settings/actions.ts`,
+`docs/equipo/TABLERO.md` (fila T-001.3), esta nota.
+
+**Qué hice:**
+- `SelfInvoiceView.timeZone: TimeZone` en `data/types.ts`.
+- Supabase: `toTimeZone(valor, dónde)` en `mappers.ts` valida con `isClinicTimeZone`; si falla, usa
+  `DEFAULT_TIME_ZONE` y deja `console.warn` con solo el nombre de la tabla o función (ni el valor, ni
+  datos del consultorio o del paciente). `toClinic` lee `time_zone` (ya venía en `clinics(*)`).
+  `toPublicClinic` arma `clinic` de `public_doctor` y `booking_view` (antes se pasaba el JSON tal
+  cual). `getSelfInvoiceView` lee `clinic_time_zone`.
+- Mock: `Clinic`, `PublicDoctor.clinic` (todos los médicos del directorio), `BookingView.clinic` y
+  `SelfInvoiceView` con `DEMO_TIME_ZONE` (`"UTC"`). `listBusyTimes` recorre días en esa zona.
+- `repository.ts`: `findPracticeContext` envuelto en `cache()` de React; `getPracticeContext` lo usa.
+  Una sola consulta por petición aunque el layout, la página y los cargadores lo pidan. Ninguna server
+  action lee el contexto antes de modificar el consultorio, así que no hay lecturas viejas en caché.
+- Reserva demo: `addDays` y `availableDays` con `doctor.clinic.timeZone`. La rama en vivo no cambia:
+  la regla la valida `book_appointment` con `at time zone`.
+- Importar `.ics`: la zona y el `doctor.id` salen de `findPracticeContext()` (misma consulta con RLS
+  que antes); `parseIcs` recibe `timeZone` y la ventana usa días de calendario de esa zona.
+- Onboarding: `create_my_practice` recibe `p_time_zone: timeZoneForCity(city)`. Ajustes:
+  `updateProfile` guarda `time_zone: timeZoneForCity(city)` en el mismo `update` que la ciudad.
+  En los dos, la ciudad ya se valida contra el catálogo antes (`isKnownCity`).
+- `sample-rows.ts`: `timeZone` es entrada obligatoria; cada fecha se mueve por semanas completas y
+  su hora de reloj en `DEMO_TIME_ZONE` se convierte con `wallClock` + `fromWallClock` a la zona del
+  consultorio (conserva segundos y milisegundos). Quitado `APP_CONFIG.utcOffsetMinutes`.
+- **Fuera de la lista del encargo:** `src/features/onboarding/sample-data.ts` (server action que llama
+  a `buildSampleRows`) tuvo que pasar la zona: lee `clinics(time_zone)` junto con el médico y la
+  valida con `isClinicTimeZone` (si no, `DEFAULT_TIME_ZONE`). No es de `frontend` (no es `.tsx` ni
+  `get-*-data.ts`); el revisor debe saber que cambió.
+
+**Cómo lo verifiqué:**
+- `npx tsc --noEmit`: 0 errores en mis archivos y en `src/` completo. Quedan 8 errores, todos en
+  `tests/domain/availability.test.ts` (de `qa`, en curso: `timeZone: string` en lugar de `TimeZone`).
+- `npx eslint src/lib/data src/features/*/actions.ts src/features/onboarding/sample-*.ts`: limpio.
+- `npm test`: 221 pruebas en verde (en una corrida intermedia fallaron 2 de `availability.test.ts`
+  mientras `qa` lo escribía; en la siguiente ya pasaban; no dependen de mis archivos).
+- Script temporal de Vitest (fuera del repo, borrado): `timeZoneForCity("Tijuana, B.C.")` →
+  `America/Tijuana`; `toClinic` con `America/Tijuana` la conserva; `Europe/Madrid` y ausente → Monterrey
+  con aviso que no incluye el valor; todos los médicos demo con `"UTC"`; para cada médico del directorio
+  demo, los ocupados con `addDays(..., "UTC")` son idénticos a los de antes (24 h) y **cada horario**
+  ofrecido en 30 días (más de 100) lo acepta la validación de la acción y cae dentro del horario en
+  reloj UTC, como antes; `buildSampleRows` en Tijuana (julio, con verano) da la misma hora de reloj
+  local que en UTC para todas las citas.
+- No corrí `npm run build` completo: depende del cierre de T-001.4 y de las pruebas de `qa`.
+- Sin Supabase real: el `update` de `time_zone` en Ajustes lo frena el `check` de T-001.1 si la zona
+  no está permitida; `timeZoneForCity` solo devuelve zonas de la lista.
+
+**Pendiente / riesgos:**
+- **Orden para el dueño del producto:** aplicar `20261205000000_clinic_time_zone.sql` (T-001.1) en el
+  mismo despliegue que este código. Si el código sale antes, `create_my_practice` con `p_time_zone`
+  falla (firma vieja) y `self_invoice_context` no trae la zona (cae a Monterrey con aviso).
+- `demoBusySlots` sigue sumando horas exactas al inicio del día: correcto solo porque todo el
+  directorio demo usa `"UTC"`. Si algún médico demo cambia de zona, hay que pasarlo a `atClockTime`.
+- `importIcs` ahora hace también la consulta de tipos de consulta (viene en el contexto); costo menor.
+
+**Solicitudes a otros agentes:**
+- `qa`: `tests/domain/availability.test.ts` no compila con `tsc` (`timeZone` tipado como `string`;
+  usar `TimeZone` o `as const`). Sumar pruebas de `toTimeZone`/`toPublicClinic` y de `buildSampleRows`
+  con una zona con verano (los casos de arriba sirven).
+- `frontend`: ninguna; `PracticeContext.clinic.timeZone`, `PublicDoctor.clinic.timeZone`,
+  `BookingView.clinic.timeZone` y `SelfInvoiceView.timeZone` ya llegan en los dos modos.
+- `seguridad`: el aviso del log no incluye datos; `importIcs` ahora obtiene el médico vía
+  `getPracticeContext` (misma RLS).
+
+**Preguntas para el dueño del producto:** ninguna nueva.

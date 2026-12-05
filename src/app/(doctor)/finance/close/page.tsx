@@ -12,6 +12,7 @@ import { getNow, getPracticeContext, listAppointments, listPatients, listTransac
 import { METHOD_ORDER, cashClose } from "@/lib/domain/cash-close";
 import { addDays, isSameDay, parseISODate, startOfDay, toISODate } from "@/lib/domain/dates";
 import { indexById, patientName } from "@/lib/domain/lookup";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import type { PaymentMethod } from "@/lib/domain/types";
 import { capitalize, formatAmount, formatDate, formatMoney, formatNumber, formatTime, pluralize } from "@/lib/format";
 
@@ -26,22 +27,23 @@ const METHOD_ICON: Record<PaymentMethod, LucideIcon> = {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-function closeHref(day: Date) {
-  return `/finance/close?date=${toISODate(day)}`;
+function closeHref(day: Date, timeZone: TimeZone) {
+  return `/finance/close?date=${toISODate(day, timeZone)}`;
 }
 
 export default async function CashClosePage({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).date;
-  const today = startOfDay(getNow());
-  const day = parseISODate(Array.isArray(raw) ? raw[0] : raw) ?? today;
+  const context = await getPracticeContext();
+  const timeZone = context.clinic.timeZone;
+  const today = startOfDay(getNow(), timeZone);
+  const day = parseISODate(Array.isArray(raw) ? raw[0] : raw, timeZone) ?? today;
 
-  const [context, patients, appointments, transactions] = await Promise.all([
-    getPracticeContext(),
+  const [patients, appointments, transactions] = await Promise.all([
     listPatients(),
     listAppointments(),
     listTransactions(),
   ]);
-  const close = cashClose(day, transactions, appointments);
+  const close = cashClose(day, transactions, appointments, timeZone);
   const patientsById = indexById(patients);
   const appointmentsById = indexById(appointments);
   const typesById = indexById(context.consultationTypes);
@@ -59,19 +61,19 @@ export default async function CashClosePage({ searchParams }: { searchParams: Se
       </Link>
       <PageHeader
         title="Cierre de caja"
-        description={`${capitalize(formatDate(day, "long"))} · ${context.clinic.name}`}
+        description={`${capitalize(formatDate(day, "long", timeZone))} · ${context.clinic.name}`}
         actions={<PrintButton />}
       />
 
       <div className="mb-4 flex items-center gap-2 print:hidden">
-        <Link href={closeHref(addDays(day, -1))} aria-label="Día anterior" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2" })}>
+        <Link href={closeHref(addDays(day, -1, timeZone), timeZone)} aria-label="Día anterior" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2" })}>
           <ChevronLeft className="size-4" aria-hidden />
         </Link>
-        <Link href={closeHref(addDays(day, 1))} aria-label="Día siguiente" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2" })}>
+        <Link href={closeHref(addDays(day, 1, timeZone), timeZone)} aria-label="Día siguiente" className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2" })}>
           <ChevronRight className="size-4" aria-hidden />
         </Link>
-        {!isSameDay(day, today) ? (
-          <Link href={closeHref(today)} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+        {!isSameDay(day, today, timeZone) ? (
+          <Link href={closeHref(today, timeZone)} className={buttonClasses({ variant: "secondary", size: "sm" })}>
             Hoy
           </Link>
         ) : (
@@ -165,7 +167,7 @@ export default async function CashClosePage({ searchParams }: { searchParams: Se
                     <tbody>
                       {close.collected.map((txn) => (
                         <tr key={txn.id}>
-                          <Td className="tabular text-muted">{formatTime(txn.settledAt ?? txn.createdAt)}</Td>
+                          <Td className="tabular text-muted">{formatTime(txn.settledAt ?? txn.createdAt, timeZone)}</Td>
                           <Td>
                             <Link href={`/appointments/${txn.appointmentId}`} className="font-medium hover:underline">
                               {patientName(patientsById.get(txn.patientId))}
@@ -174,8 +176,8 @@ export default async function CashClosePage({ searchParams }: { searchParams: Se
                               {consultationOf(txn.appointmentId)}
                               {(() => {
                                 const apt = appointmentsById.get(txn.appointmentId);
-                                return apt && !isSameDay(new Date(apt.startsAt), day)
-                                  ? ` · prepago de la cita del ${formatDate(apt.startsAt, "short")}`
+                                return apt && !isSameDay(new Date(apt.startsAt), day, timeZone)
+                                  ? ` · prepago de la cita del ${formatDate(apt.startsAt, "short", timeZone)}`
                                   : "";
                               })()}
                             </span>

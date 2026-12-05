@@ -52,8 +52,9 @@ export default async function PatientProfilePage({ params }: { params: Params })
     listAppointmentsForPatient(patient.id),
     listDocumentsForPatient(patient.id),
   ]);
+  const timeZone = context.clinic.timeZone;
   const transactions = await listTransactionsForAppointments(appointments.map((apt) => apt.id));
-  const [summary] = summarizePatients({ now, patients: [patient], appointments, transactions });
+  const [summary] = summarizePatients({ now, timeZone, patients: [patient], appointments, transactions });
   if (!summary) notFound();
 
   const typesById = indexById(context.consultationTypes);
@@ -83,8 +84,8 @@ export default async function PatientProfilePage({ params }: { params: Params })
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
             <p className="mt-0.5 text-sm text-muted">
-              {formatNumber(ageOn(patient.dateOfBirth, now))} años
-              {firstVisit ? ` · Paciente desde ${formatDate(firstVisit)}` : ""}
+              {formatNumber(ageOn(patient.dateOfBirth, now, timeZone))} años
+              {firstVisit ? ` · Paciente desde ${formatDate(firstVisit, "medium", timeZone)}` : ""}
             </p>
           </div>
         </div>
@@ -100,7 +101,7 @@ export default async function PatientProfilePage({ params }: { params: Params })
         <Stat
           label="Consultas realizadas"
           value={formatNumber(summary.completedVisits)}
-          hint={summary.lastVisit ? `Última: ${formatDate(summary.lastVisit)}` : "Aún sin consultas"}
+          hint={summary.lastVisit ? `Última: ${formatDate(summary.lastVisit, "medium", timeZone)}` : "Aún sin consultas"}
         />
         <Stat
           label="Inasistencias"
@@ -117,7 +118,7 @@ export default async function PatientProfilePage({ params }: { params: Params })
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <PatientDocuments patientId={patient.id} documents={documents} />
+          <PatientDocuments patientId={patient.id} documents={documents} timeZone={timeZone} />
 
           <Card>
             <CardHeader title="Historial de citas" description={`${formatNumber(history.length)} citas, de la más reciente a la más antigua.`} />
@@ -141,9 +142,9 @@ export default async function PatientProfilePage({ params }: { params: Params })
                       <tr key={apt.id} className="group">
                         <Td className="tabular">
                           <Link href={`/appointments/${apt.id}`} className="group-hover:underline">
-                            {formatDate(apt.startsAt)}
+                            {formatDate(apt.startsAt, "medium", timeZone)}
                           </Link>
-                          <span className="block text-xs text-muted">{formatTime(apt.startsAt)}</span>
+                          <span className="block text-xs text-muted">{formatTime(apt.startsAt, timeZone)}</span>
                         </Td>
                         <Td>
                           <span className="block">{consultation?.name ?? "Consulta"}</span>
@@ -192,10 +193,10 @@ export default async function PatientProfilePage({ params }: { params: Params })
                 >
                   <p className="flex items-center gap-1.5 text-sm font-medium">
                     <CalendarClock className="size-4 text-primary" aria-hidden />
-                    {capitalize(formatDate(next.startsAt, "long"))}
+                    {capitalize(formatDate(next.startsAt, "long", timeZone))}
                   </p>
                   <p className="mt-1 text-sm text-muted">
-                    {formatTime(next.startsAt)} · {typesById.get(next.consultationTypeId)?.name}
+                    {formatTime(next.startsAt, timeZone)} · {typesById.get(next.consultationTypeId)?.name}
                     {next.modality === "video" ? (
                       <Video className="ml-1 inline size-3.5 align-[-3px]" aria-label={MODALITY_LABEL.video} />
                     ) : null}

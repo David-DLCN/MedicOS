@@ -9,6 +9,7 @@ import { CancelBooking } from "@/features/booking/cancel-booking";
 import { IS_DEMO_DATA } from "@/lib/config";
 import { fullAddress } from "@/lib/domain/booking";
 import { getBooking, getNow } from "@/lib/data/repository";
+import { timeZoneLabel } from "@/lib/domain/time-zones";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Tu cita", robots: { index: false } };
@@ -24,6 +25,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
   if (!booking) notFound();
 
   const now = getNow();
+  const timeZone = booking.clinic.timeZone;
   const starts = new Date(booking.startsAt);
   const doctor = `${booking.doctor.title} ${booking.doctor.fullName}`;
   const cancelled = booking.status === "cancelled";
@@ -77,8 +79,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
           <p className="flex items-center gap-2">
             <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
             <span className={cancelled ? "text-muted line-through" : undefined}>
-              {capitalize(formatDate(starts, "long"))} ·{" "}
-              <span className="tabular font-medium">{formatTime(starts)}</span>
+              {capitalize(formatDate(starts, "long", timeZone))} ·{" "}
+              <span className="tabular font-medium">{formatTime(starts, timeZone)}</span>
+              <span className="block text-xs text-muted">Horario en {timeZoneLabel(timeZone)}</span>
             </span>
           </p>
           <p className="flex items-start gap-2 text-muted">
@@ -141,8 +144,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
         <p className="mt-2 text-right text-xs text-muted">Para cancelar a estas alturas, llama al consultorio.</p>
       ) : upcoming ? (
         <p className="mt-2 text-right text-xs text-muted">
-          Puedes cancelar en línea hasta el {formatDate(booking.cancelUntil, "short")} a las{" "}
-          {formatTime(booking.cancelUntil)}.
+          Puedes cancelar en línea hasta el {formatDate(booking.cancelUntil, "short", timeZone)} a las{" "}
+          {formatTime(booking.cancelUntil, timeZone)}.
         </p>
       ) : null}
     </div>

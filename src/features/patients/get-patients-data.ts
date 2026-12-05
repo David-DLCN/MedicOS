@@ -1,4 +1,4 @@
-import { getNow, listAppointments, listPatients, listTransactions } from "@/lib/data/repository";
+import { getNow, getPracticeContext, listAppointments, listPatients, listTransactions } from "@/lib/data/repository";
 import {
   matchesQuery,
   matchesSegment,
@@ -19,13 +19,14 @@ export interface PatientListParams {
 
 export async function getPatientList(params: PatientListParams) {
   const now = getNow();
-  const [patients, appointments, transactions] = await Promise.all([
+  const [context, patients, appointments, transactions] = await Promise.all([
+    getPracticeContext(),
     listPatients(),
     listAppointments(),
     listTransactions(),
   ]);
 
-  const summaries = summarizePatients({ now, patients, appointments, transactions });
+  const summaries = summarizePatients({ now, timeZone: context.clinic.timeZone, patients, appointments, transactions });
 
   const counts: Record<PatientSegment, number> = {
     all: summaries.length,
@@ -44,6 +45,7 @@ export async function getPatientList(params: PatientListParams) {
 
   return {
     now,
+    timeZone: context.clinic.timeZone,
     counts,
     total: filtered.length,
     page,

@@ -7,6 +7,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { availableDays } from "@/lib/domain/availability";
 import type { BusyInterval, PublicConsultationType, WeeklySchedule } from "@/lib/domain/booking";
 import { localHour } from "@/lib/domain/dates";
+import { timeZoneLabel, type TimeZone } from "@/lib/domain/time-zones";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ export function BookingWidget({
   now: nowIso,
   initialTypeId,
   bookable,
+  timeZone,
 }: {
   slug: string;
   types: PublicConsultationType[];
@@ -37,6 +39,8 @@ export function BookingWidget({
   initialTypeId?: string;
   /** False on the doctor's own preview of an unpublished page. */
   bookable: boolean;
+  /** The clinic's time zone: every time shown here is on its clock. */
+  timeZone: TimeZone;
 }) {
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const [typeId, setTypeId] = useState(
@@ -56,9 +60,10 @@ export function BookingWidget({
             horizonDays,
             from: now,
             days: horizonDays + 1,
+            timeZone,
           })
         : [],
-    [type, schedule, busy, now, noticeMinutes, horizonDays],
+    [type, schedule, busy, now, noticeMinutes, horizonDays, timeZone],
   );
   const firstOpen = Math.max(
     0,
@@ -72,8 +77,8 @@ export function BookingWidget({
 
   const pageDays = days.slice(pageIndex * DAYS_PER_PAGE, (pageIndex + 1) * DAYS_PER_PAGE);
   const day = days[dayIndex];
-  const morning = day?.slots.filter((s) => localHour(s) < 14) ?? [];
-  const afternoon = day?.slots.filter((s) => localHour(s) >= 14) ?? [];
+  const morning = day?.slots.filter((s) => localHour(s, timeZone) < 14) ?? [];
+  const afternoon = day?.slots.filter((s) => localHour(s, timeZone) >= 14) ?? [];
   const anyOpen = days.some((d) => d.slots.length > 0);
   const chosen = slot && day?.slots.some((s) => s.toISOString() === slot) ? slot : null;
 
@@ -157,11 +162,11 @@ export function BookingWidget({
             const active = index === dayIndex;
             return (
               <button
-                key={d.date.toISOString()}
+                key={d.isoDate}
                 type="button"
                 disabled={!open}
                 aria-pressed={active}
-                aria-label={`${capitalize(formatDate(d.date, "long"))}: ${
+                aria-label={`${capitalize(formatDate(d.date, "long", timeZone))}: ${
                   open ? `${d.slots.length} horarios` : "sin horarios"
                 }`}
                 onClick={() => {
@@ -177,13 +182,14 @@ export function BookingWidget({
                       : "border-transparent text-subtle",
                 )}
               >
-                <span className="text-xs">{formatDate(d.date, "weekday").replace(".", "")}</span>
-                <span className="tabular text-base font-semibold">{formatDate(d.date, "day")}</span>
-                <span className="text-xs">{formatDate(d.date, "month").replace(".", "")}</span>
+                <span className="text-xs">{formatDate(d.date, "weekday", timeZone).replace(".", "")}</span>
+                <span className="tabular text-base font-semibold">{formatDate(d.date, "day", timeZone)}</span>
+                <span className="text-xs">{formatDate(d.date, "month", timeZone).replace(".", "")}</span>
               </button>
             );
           })}
         </div>
+        <p className="mt-2 text-xs text-muted">Horarios en {timeZoneLabel(timeZone)}.</p>
         {!anyOpen ? (
           <p className="mt-3 text-sm text-muted">
             No hay horarios libres en los próximos {horizonDays} días para esta consulta. Prueba con otra o llama al
@@ -195,7 +201,7 @@ export function BookingWidget({
       {day && day.slots.length > 0 ? (
         <div>
           <h3 className="text-sm font-semibold">3. Elige la hora</h3>
-          <p className="text-xs text-muted">{capitalize(formatDate(day.date, "long"))}</p>
+          <p className="text-xs text-muted">{capitalize(formatDate(day.date, "long", timeZone))}</p>
           {[
             ["Mañana", morning],
             ["Tarde", afternoon],
@@ -219,7 +225,7 @@ export function BookingWidget({
                             : "border-border hover:border-primary",
                         )}
                       >
-                        {formatTime(s)}
+                        {formatTime(s, timeZone)}
                       </button>
                     );
                   })}
@@ -236,7 +242,7 @@ export function BookingWidget({
             href={`/medicos/${slug}/agendar?tipo=${encodeURIComponent(type.id)}&inicio=${encodeURIComponent(chosen)}`}
             className={buttonClasses({ className: "h-11 w-full text-base" })}
           >
-            Continuar · {formatTime(chosen)}
+            Continuar · {formatTime(chosen, timeZone)}
           </Link>
         ) : (
           <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">

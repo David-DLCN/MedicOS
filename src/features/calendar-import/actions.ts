@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { APP_CONFIG, IS_LIVE } from "@/lib/config";
+import { IS_LIVE } from "@/lib/config";
 import { IcsError, parseIcs } from "@/lib/calendar/ics";
+import { findPracticeContext } from "@/lib/data/repository";
 import { addDays } from "@/lib/domain/dates";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -32,13 +33,18 @@ export async function importIcs(_: ImportState, form: FormData): Promise<ImportS
     return { error: "El archivo debe ser un calendario .ics." };
   }
 
+  // Floating and all-day times in the file are read on the clinic's clock.
+  const context = await findPracticeContext();
+  if (!context) return { error: "No encontramos tu consultorio." };
+  const { timeZone } = context.clinic;
+
   const now = new Date();
   let parsed;
   try {
     parsed = parseIcs(await file.text(), {
-      from: addDays(now, -30),
-      to: addDays(now, 365),
-      utcOffsetMinutes: APP_CONFIG.utcOffsetMinutes,
+      from: addDays(now, -30, timeZone),
+      to: addDays(now, 365, timeZone),
+      timeZone,
     });
   } catch (error) {
     return { error: error instanceof IcsError ? error.message : "No pudimos leer el archivo." };
@@ -57,8 +63,7 @@ export async function importIcs(_: ImportState, form: FormData): Promise<ImportS
   if (!IS_LIVE) return { ok: true, demo: true, ...summary };
 
   const supabase = await createSupabaseServerClient();
-  const { data: doctor } = await supabase.from("doctors").select("id").maybeSingle();
-  if (!doctor) return { error: "No encontramos tu consultorio." };
+  const doctor = context.doctor;
 
   let imported = 0;
   for (let start = 0; start < parsed.events.length; start += BATCH) {

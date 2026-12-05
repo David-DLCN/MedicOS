@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { BookingForm } from "@/features/booking/booking-form";
 import { getNow, getPublicDoctor } from "@/lib/data/repository";
 import { toISODate } from "@/lib/domain/dates";
+import { timeZoneLabel } from "@/lib/domain/time-zones";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Confirma tu cita", robots: { index: false } };
@@ -24,6 +25,7 @@ export default async function BookPage({ params, searchParams }: { params: Param
   const typeId = typeof query.tipo === "string" ? query.tipo : "";
   const startsAt = typeof query.inicio === "string" ? query.inicio : "";
   const type = doctor.consultationTypes.find((t) => t.id === typeId);
+  const timeZone = doctor.clinic.timeZone;
   const starts = new Date(startsAt);
   if (!doctor.published || !type || Number.isNaN(starts.getTime())) redirect(`/medicos/${doctor.slug}`);
 
@@ -47,8 +49,9 @@ export default async function BookPage({ params, searchParams }: { params: Param
           <p className="flex items-center gap-2">
             <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
             <span>
-              {capitalize(formatDate(starts, "long"))} ·{" "}
-              <span className="tabular font-medium">{formatTime(starts)}</span> ({type.durationMinutes} min)
+              {capitalize(formatDate(starts, "long", timeZone))} ·{" "}
+              <span className="tabular font-medium">{formatTime(starts, timeZone)}</span> ({type.durationMinutes} min)
+              <span className="block text-xs text-muted">Horario en {timeZoneLabel(timeZone)}</span>
             </span>
           </p>
           <p className="flex items-start gap-2 text-muted">
@@ -78,7 +81,7 @@ export default async function BookPage({ params, searchParams }: { params: Param
             slug={doctor.slug}
             typeId={type.id}
             startsAt={starts.toISOString()}
-            today={toISODate(getNow())}
+            today={toISODate(getNow(), timeZone)}
           />
         </CardContent>
       </Card>

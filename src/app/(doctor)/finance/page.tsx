@@ -23,11 +23,11 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function FinancePage({ searchParams }: { searchParams: SearchParams }) {
   const params = parseFinanceParams(await searchParams);
   const data = await getFinanceData(params);
-  const { summary, ranges } = data;
+  const { summary, ranges, timeZone } = data;
 
   // Ranges are half-open [from, to); show the last day actually included.
-  const lastIncludedDay = params.period === "last_month" ? addDays(ranges.current.to, -1) : ranges.current.to;
-  const rangeLabel = `${formatDate(ranges.current.from, "short")} – ${formatDate(lastIncludedDay, "medium")}`;
+  const lastIncludedDay = params.period === "last_month" ? addDays(ranges.current.to, -1, timeZone) : ranges.current.to;
+  const rangeLabel = `${formatDate(ranges.current.from, "short", timeZone)} – ${formatDate(lastIncludedDay, "medium", timeZone)}`;
 
   return (
     <>
@@ -89,7 +89,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               <RevenueChart data={data.series} />
             </CardContent>
           </Card>
-          <PendingPayments items={data.pending} totalAmount={summary.pending.amount} />
+          <PendingPayments items={data.pending} totalAmount={summary.pending.amount} timeZone={timeZone} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -107,7 +107,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
           />
         </div>
 
-        <TransactionsTable params={params} {...data.transactions} />
+        <TransactionsTable params={params} timeZone={timeZone} {...data.transactions} />
       </div>
     </>
   );

@@ -1,11 +1,12 @@
 import { CalendarX2, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { CalendarEvent } from "@/lib/domain/types";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** An imported calendar event: busy time, not an appointment (no patient, no payment). */
-export function BusyEventRow({ event }: { event: CalendarEvent }) {
+export function BusyEventRow({ event, timeZone }: { event: CalendarEvent; timeZone: TimeZone }) {
   return (
     <div className="-mx-5 flex items-center gap-4 px-5 py-3.5">
       <div className="w-14 shrink-0">
@@ -13,8 +14,8 @@ export function BusyEventRow({ event }: { event: CalendarEvent }) {
           <p className="text-xs font-semibold text-muted">Todo el día</p>
         ) : (
           <>
-            <p className="tabular text-sm font-semibold text-muted">{formatTime(event.startsAt)}</p>
-            <p className="tabular text-xs text-subtle">{formatTime(event.endsAt)}</p>
+            <p className="tabular text-sm font-semibold text-muted">{formatTime(event.startsAt, timeZone)}</p>
+            <p className="tabular text-xs text-subtle">{formatTime(event.endsAt, timeZone)}</p>
           </>
         )}
       </div>
@@ -41,14 +42,14 @@ export function BusyEventRow({ event }: { event: CalendarEvent }) {
 }
 
 /** Compact version for the week columns. */
-export function BusyEventChip({ event }: { event: CalendarEvent }) {
+export function BusyEventChip({ event, timeZone }: { event: CalendarEvent; timeZone: TimeZone }) {
   return (
     <div
       title={`${event.title} · tiempo ocupado (calendario importado)`}
       className={cn("rounded-md border border-dashed border-border-strong bg-surface-muted px-2 py-1.5")}
     >
       <p className="tabular text-[11px] font-medium text-subtle">
-        {event.allDay ? "Todo el día" : `${formatTime(event.startsAt)}–${formatTime(event.endsAt)}`}
+        {event.allDay ? "Todo el día" : `${formatTime(event.startsAt, timeZone)}–${formatTime(event.endsAt, timeZone)}`}
       </p>
       <p className="truncate text-xs font-medium text-muted">{event.title}</p>
     </div>

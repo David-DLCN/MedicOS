@@ -11,6 +11,7 @@ import type { AppointmentRow } from "./get-appointments-data";
 import { APPOINTMENT_STATUS, CHANNEL_LABEL, MODALITY_LABEL } from "./labels";
 import { ReminderIndicator } from "./reminder-indicator";
 import { reminderState } from "@/lib/domain/reminders";
+import type { TimeZone } from "@/lib/domain/time-zones";
 
 /** Full-width list of appointments for a single day. */
 /** One day: appointments and imported busy time, in chronological order (all-day busy time first). */
@@ -18,10 +19,12 @@ export function AppointmentList({
   rows,
   events = [],
   now,
+  timeZone,
 }: {
   rows: AppointmentRow[];
   events?: CalendarEvent[];
   now: Date;
+  timeZone: TimeZone;
 }) {
   const items = [
     ...rows.map((row) => ({ key: row.appointment.id, at: row.appointment.startsAt, row, event: null })),
@@ -32,14 +35,14 @@ export function AppointmentList({
     <ul className="divide-y divide-border">
       {items.map((item) => (
         <li key={item.key}>
-          {item.row ? <AppointmentListItem row={item.row} now={now} /> : <BusyEventRow event={item.event!} />}
+          {item.row ? <AppointmentListItem row={item.row} now={now} timeZone={timeZone} /> : <BusyEventRow event={item.event!} timeZone={timeZone} />}
         </li>
       ))}
     </ul>
   );
 }
 
-function AppointmentListItem({ row, now }: { row: AppointmentRow; now: Date }) {
+function AppointmentListItem({ row, now, timeZone }: { row: AppointmentRow; now: Date; timeZone: TimeZone }) {
   const { appointment, consultation, payment } = row;
   const status = APPOINTMENT_STATUS[appointment.status];
   const isPast = Date.parse(appointment.endsAt) <= now.getTime();
@@ -52,9 +55,9 @@ function AppointmentListItem({ row, now }: { row: AppointmentRow; now: Date }) {
     >
       <div className="w-14 shrink-0">
         <p className={cn("tabular text-sm font-semibold", isPast && "text-muted")}>
-          {formatTime(appointment.startsAt)}
+          {formatTime(appointment.startsAt, timeZone)}
         </p>
-        <p className="tabular text-xs text-subtle">{formatTime(appointment.endsAt)}</p>
+        <p className="tabular text-xs text-subtle">{formatTime(appointment.endsAt, timeZone)}</p>
       </div>
 
       <span

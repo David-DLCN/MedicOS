@@ -13,9 +13,9 @@ const WINDOW_DAYS = 90;
 
 export default async function ConsultationSettingsPage() {
   const now = getNow();
-  const from = addDays(startOfDay(now), -(WINDOW_DAYS - 1));
-  const [{ consultationTypes }, appointments, transactions] = await Promise.all([
-    getPracticeContext(),
+  const { consultationTypes, clinic } = await getPracticeContext();
+  const from = addDays(startOfDay(now, clinic.timeZone), -(WINDOW_DAYS - 1), clinic.timeZone);
+  const [appointments, transactions] = await Promise.all([
     listAppointments(),
     listTransactions(),
   ]);

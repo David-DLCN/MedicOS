@@ -5,6 +5,7 @@
  */
 import { DEFAULT_SCHEDULE, type PublicDoctor, type WeeklySchedule } from "@/lib/domain/booking";
 import { APP_CONFIG } from "@/lib/config";
+import { DEMO_TIME_ZONE } from "@/lib/domain/time-zones";
 import { clinic, consultationTypes, doctor } from "./seed";
 
 const currency = APP_CONFIG.currency;
@@ -43,7 +44,7 @@ const main: PublicDoctor = {
   bio: doctor.website.bio,
   licenseNumber: doctor.billing.licenseNumber,
   published: true,
-  clinic: { name: clinic.name, city: clinic.city, address: clinic.address },
+  clinic: { name: clinic.name, city: clinic.city, address: clinic.address, timeZone: clinic.timeZone },
   schedule: doctor.website.schedule,
   noticeMinutes: doctor.website.noticeMinutes,
   horizonDays: doctor.website.horizonDays,
@@ -72,7 +73,7 @@ function other(
     bio,
     licenseNumber: "",
     published: true,
-    clinic: { name: clinicName, city, address },
+    clinic: { name: clinicName, city, address, timeZone: DEMO_TIME_ZONE },
     schedule,
     noticeMinutes: 120,
     horizonDays: 30,
@@ -126,7 +127,10 @@ export const DEMO_DIRECTORY: PublicDoctor[] = [
   ),
 ];
 
-/** Deterministic busy time for the other demo doctors (the demo doctor uses her real agenda). */
+/**
+ * Deterministic busy time for the other demo doctors (the demo doctor uses her real agenda).
+ * `dayStart` is a day start in DEMO_TIME_ZONE (UTC), so whole hours are exact.
+ */
 export function demoBusySlots(slug: string, dayStart: Date): [number, number][] {
   let hash = 0;
   for (const char of slug + dayStart.toISOString().slice(0, 10)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;

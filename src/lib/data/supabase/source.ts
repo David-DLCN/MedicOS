@@ -16,6 +16,8 @@ import {
   toDoctor,
   toInvoice,
   toPatient,
+  toPublicClinic,
+  toTimeZone,
   toTransaction,
 } from "./mappers";
 
@@ -166,6 +168,7 @@ export const supabaseSource: DataSource = {
       doctorName: row.doctor_name,
       specialty: row.specialty,
       clinicName: row.clinic_name,
+      timeZone: toTimeZone(row.clinic_time_zone, "self_invoice_context"),
       issuer: {
         name: row.issuer_legal_name,
         rfc: row.issuer_rfc,
@@ -217,7 +220,7 @@ export const supabaseSource: DataSource = {
       bio: row.bio,
       licenseNumber: row.licenseNumber,
       published: row.published === true,
-      clinic: row.clinic,
+      clinic: toPublicClinic(row.clinic, "public_doctor"),
       schedule: normalizeSchedule(row.schedule),
       noticeMinutes: row.noticeMinutes,
       horizonDays: row.horizonDays,
@@ -259,7 +262,7 @@ export const supabaseSource: DataSource = {
       price: { amount: row.price, currency: row.currency },
       patientFirstName: row.patientFirstName,
       doctor: row.doctor,
-      clinic: row.clinic,
+      clinic: toPublicClinic(row.clinic, "booking_view"),
       cancelUntil: new Date(row.cancelUntil).toISOString(),
     };
   },

@@ -7,6 +7,7 @@ import { isKnownSpecialty } from "@/lib/catalogs/medical-specialties";
 import { ISSUER_TAX_REGIMES } from "@/features/invoicing/sat-catalogs";
 import { isValidRfc, normalizeRfc } from "@/lib/domain/invoicing";
 import { toE164Mx } from "@/lib/domain/phone";
+import { timeZoneForCity } from "@/lib/domain/time-zones";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -76,7 +77,8 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
     .eq("id", doctor.id);
   const { error: clinicError } = await supabase
     .from("clinics")
-    .update({ name: clinicName, city })
+    // The zone follows the city (ADR 001): saved together so they never disagree.
+    .update({ name: clinicName, city, time_zone: timeZoneForCity(city) })
     .eq("id", doctor.clinic_id);
   if (doctorError || clinicError) {
     console.error("[settings] updateProfile:", doctorError?.message ?? clinicError?.message);

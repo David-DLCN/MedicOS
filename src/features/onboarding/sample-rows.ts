@@ -3,9 +3,13 @@
  * Pure (no database access) so it can be tested against Postgres directly.
  *
  * Dates move to the current week (whole weeks, so weekdays stay the same) and
- * the dataset's wall-clock times are converted to the clinic's time zone.
+ * the dataset's wall-clock times (written in DEMO_TIME_ZONE) are read as the
+ * same clock time in the clinic's time zone: a 09:00 demo appointment lands at
+ * 09:00 in Tijuana or Cancún, daylight saving included.
  */
-import { APP_CONFIG, DEMO_NOW } from "@/lib/config";
+import { DEMO_NOW } from "@/lib/config";
+import { fromWallClock, wallClock } from "@/lib/domain/dates";
+import { DEMO_TIME_ZONE, type TimeZone } from "@/lib/domain/time-zones";
 import { generateDataset } from "@/lib/data/mock/generate";
 import { generateSampleInvoices } from "@/lib/data/mock/invoices";
 import { consultationTypes as sampleTypes } from "@/lib/data/mock/seed";
@@ -19,8 +23,10 @@ export function buildSampleRows(input: {
   /** Consultation type ids of the practice, by name (created at onboarding). */
   typeIdByName: Map<string, string>;
   now: Date;
+  /** Clinic time zone (`clinics.time_zone`). */
+  timeZone: TimeZone;
 }): [SampleTable, Record<string, unknown>[]][] {
-  const { doctorId, typeIdByName, now } = input;
+  const { doctorId, typeIdByName, now, timeZone } = input;
   const typeId = (sampleTypeId: string) => {
     const name = sampleTypes.find((type) => type.id === sampleTypeId)?.name ?? "";
     return typeIdByName.get(name);
@@ -32,9 +38,13 @@ export function buildSampleRows(input: {
   // Whole weeks, rounded down: the dataset's "today" never lands in the future,
   // so no appointment marked as completed appears after the real now.
   const weeks = Math.floor((now.getTime() - DEMO_NOW.getTime()) / WEEK_MS) * WEEK_MS;
-  const toClinicTime = -APP_CONFIG.utcOffsetMinutes * 60 * 1000;
-  const shift = (value: string | null | undefined) =>
-    value ? new Date(Date.parse(value) + weeks + toClinicTime).toISOString() : null;
+  const shift = (value: string | null | undefined) => {
+    if (!value) return null;
+    const moved = Date.parse(value) + weeks;
+    const subMinute = ((moved % 60_000) + 60_000) % 60_000;
+    const clinicTime = fromWallClock(wallClock(new Date(moved), DEMO_TIME_ZONE), timeZone);
+    return new Date(clinicTime.getTime() + subMinute).toISOString();
+  };
 
   const ids = new Map<string, string>();
   const idFor = (mockId: string) => {

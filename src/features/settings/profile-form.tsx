@@ -9,7 +9,9 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { ISSUER_TAX_REGIMES, TAX_REGIME_LABEL } from "@/features/invoicing/sat-catalogs";
 import { MX_CITY_OPTIONS } from "@/lib/catalogs/mx-locations";
 import { SPECIALTY_OPTIONS } from "@/lib/catalogs/medical-specialties";
+import { timeZoneLabel } from "@/lib/domain/time-zones";
 import type { Clinic, Doctor } from "@/lib/domain/types";
+import { capitalize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { updateProfile, type FormState } from "./actions";
 
@@ -173,6 +175,9 @@ function ProfileFields({
                   invalid={!!errors.city}
                 />
               )}
+            </Label>
+            <Label label="Zona horaria" hint="Se asigna según tu ciudad; define los horarios de tu agenda.">
+              <LockedValue value={capitalize(timeZoneLabel(clinic.timeZone))} />
             </Label>
           </div>
         </CardContent>

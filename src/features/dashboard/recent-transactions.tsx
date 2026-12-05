@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS } from "@/features/finance/labels";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import type { Transaction } from "@/lib/domain/types";
 import { formatDate, formatMoney } from "@/lib/format";
 
@@ -12,7 +13,7 @@ export interface TransactionRow {
   consultationName: string;
 }
 
-export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
+export function RecentTransactions({ rows, timeZone }: { rows: TransactionRow[]; timeZone: TimeZone }) {
   return (
     <Card>
       <CardHeader
@@ -44,7 +45,7 @@ export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
                     <p className="font-medium">{patientName}</p>
                     <p className="text-xs text-muted">{consultationName}</p>
                   </Td>
-                  <Td className="tabular text-muted">{formatDate(transaction.createdAt, "short")}</Td>
+                  <Td className="tabular text-muted">{formatDate(transaction.createdAt, "short", timeZone)}</Td>
                   <Td className="text-muted">{PAYMENT_METHOD_LABEL[transaction.method]}</Td>
                   <Td>
                     <Badge tone={status.tone}>{status.label}</Badge>

@@ -47,11 +47,12 @@ const BILLABLE: AppointmentStatus[] = ["scheduled", "confirmed", "completed"];
 
 export async function getAgendaData(anchor: Date, view: AgendaView) {
   const now = getNow();
-  const from = view === "week" ? startOfWeek(anchor) : startOfDay(anchor);
-  const to = addDays(from, view === "week" ? 7 : 1);
+  const context = await getPracticeContext();
+  const timeZone = context.clinic.timeZone;
+  const from = view === "week" ? startOfWeek(anchor, timeZone) : startOfDay(anchor, timeZone);
+  const to = addDays(from, view === "week" ? 7 : 1, timeZone);
 
-  const [context, patients, appointments, calendarEvents] = await Promise.all([
-    getPracticeContext(),
+  const [patients, appointments, calendarEvents] = await Promise.all([
     listPatients(),
     listAppointments({ from, to }),
     listCalendarEvents({ from, to }),
@@ -89,13 +90,13 @@ export async function getAgendaData(anchor: Date, view: AgendaView) {
 
   const dayCount = view === "week" ? 7 : 1;
   const days: AgendaDay[] = Array.from({ length: dayCount }, (_, index) => {
-    const date = addDays(from, index);
+    const date = addDays(from, index, timeZone);
     return {
       date,
-      isToday: isSameDay(date, now),
-      rows: rows.filter((row) => isSameDay(new Date(row.appointment.startsAt), date)),
+      isToday: isSameDay(date, now, timeZone),
+      rows: rows.filter((row) => isSameDay(new Date(row.appointment.startsAt), date, timeZone)),
       events: calendarEvents.filter(
-        (event) => Date.parse(event.startsAt) < addDays(date, 1).getTime() && Date.parse(event.endsAt) > date.getTime(),
+        (event) => Date.parse(event.startsAt) < addDays(date, 1, timeZone).getTime() && Date.parse(event.endsAt) > date.getTime(),
       ),
     };
   });
@@ -107,5 +108,5 @@ export async function getAgendaData(anchor: Date, view: AgendaView) {
     collected,
   };
 
-  return { now, from, to, days, summary };
+  return { now, timeZone, from, to, days, summary };
 }

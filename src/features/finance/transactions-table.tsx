@@ -7,6 +7,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Table, Td, Th } from "@/components/ui/table";
 import { activityDate } from "@/lib/domain/finance";
 import { canIssueReceipt, receiptHref } from "@/lib/domain/receipts";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type FinanceParams, financeHref } from "./finance-params";
@@ -22,12 +23,14 @@ export function TransactionsTable({
   total,
   page,
   pageCount,
+  timeZone,
 }: {
   params: FinanceParams;
   rows: TransactionView[];
   total: number;
   page: number;
   pageCount: number;
+  timeZone: TimeZone;
 }) {
   return (
     <Card id="movimientos" className="scroll-mt-20">
@@ -83,7 +86,7 @@ export function TransactionsTable({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{patientName}</p>
                         <p className="truncate text-xs text-muted">
-                          {formatDate(activityDate(transaction), "short")} · {PAYMENT_METHOD_LABEL[transaction.method]} ·{" "}
+                          {formatDate(activityDate(transaction), "short", timeZone)} · {PAYMENT_METHOD_LABEL[transaction.method]} ·{" "}
                           {consultationName}
                         </p>
                       </div>
@@ -126,7 +129,7 @@ export function TransactionsTable({
                       <tr key={transaction.id}>
                         <Td className="tabular whitespace-nowrap text-muted">
                           <Link href={`/appointments/${transaction.appointmentId}`} className="hover:underline">
-                            {formatDate(activityDate(transaction))}
+                            {formatDate(activityDate(transaction), "medium", timeZone)}
                           </Link>
                         </Td>
                         <Td>

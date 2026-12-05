@@ -6,6 +6,7 @@
  * (lib/data/types.ts), so no screen changes between modes.
  */
 import "server-only";
+import { cache } from "react";
 import { DEMO_NOW, IS_LIVE } from "@/lib/config";
 import type { ID } from "@/lib/domain/types";
 import { mockSource } from "./mock/source";
@@ -21,14 +22,16 @@ export function getNow(): Date {
   return IS_LIVE ? new Date() : DEMO_NOW;
 }
 
-/** Practice of the signed-in doctor, or null if they still need to set it up (live mode). */
-export function findPracticeContext(): Promise<PracticeContext | null> {
-  return source.getPracticeContext();
-}
+/**
+ * Practice of the signed-in doctor, or null if they still need to set it up (live mode).
+ * Memoized per request with React `cache()`: the layout, the page and the loaders all
+ * ask for it (the clinic time zone comes from here), but Supabase is queried once.
+ */
+export const findPracticeContext: () => Promise<PracticeContext | null> = cache(() => source.getPracticeContext());
 
 /** Practice context for screens inside the doctor app (the layout guarantees it exists). */
 export async function getPracticeContext(): Promise<PracticeContext> {
-  const context = await source.getPracticeContext();
+  const context = await findPracticeContext();
   if (!context) throw new Error("No practice set up for this user");
   return context;
 }

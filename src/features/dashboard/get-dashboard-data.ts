@@ -30,6 +30,7 @@ export async function getDashboardData() {
     listTransactions(),
   ]);
 
+  const timeZone = context.clinic.timeZone;
   const patientsById = indexById(patients);
   const typesById = indexById(context.consultationTypes);
   const appointmentsById = indexById(appointments);
@@ -39,7 +40,7 @@ export async function getDashboardData() {
       appointment,
       patientName: patientName(patientsById.get(appointment.patientId)),
       consultationName: typesById.get(appointment.consultationTypeId)?.name ?? "Consulta",
-      isToday: isSameDay(new Date(appointment.startsAt), now),
+      isToday: isSameDay(new Date(appointment.startsAt), now, timeZone),
     }),
   );
 
@@ -52,28 +53,29 @@ export async function getDashboardData() {
     };
   });
 
-  const revenueSeries: RevenueChartPoint[] = monthlySeries({ now, appointments, transactions }, 6).map(
+  const revenueSeries: RevenueChartPoint[] = monthlySeries({ now, timeZone, appointments, transactions }, 6).map(
     (point) => ({
-      label: capitalize(formatDate(point.month, "month").replace(".", "")),
+      label: capitalize(formatDate(point.month, "month", timeZone).replace(".", "")),
       revenue: point.revenue,
       appointments: point.completedAppointments,
       partial: point.partial,
     }),
   );
 
-  const monthStart = startOfMonth(now);
-  const previousMonthLabel = formatDate(addMonths(monthStart, -1), "month").replace(".", "");
+  const monthStart = startOfMonth(now, timeZone);
+  const previousMonthLabel = formatDate(addMonths(monthStart, -1, timeZone), "month", timeZone).replace(".", "");
 
   return {
     doctor: context.doctor,
     now,
-    metrics: overviewMetrics({ now, patients, appointments, transactions }),
+    timeZone,
+    metrics: overviewMetrics({ now, timeZone, patients, appointments, transactions }),
     revenueSeries,
     upcoming,
     recent,
-    alerts: operationalAlerts({ now, appointments, transactions }),
-    monthStatus: statusBreakdown(appointments, monthStart, addMonths(monthStart, 1)),
-    monthLabel: capitalize(formatDate(monthStart, "monthYear")),
+    alerts: operationalAlerts({ now, timeZone, appointments, transactions }),
+    monthStatus: statusBreakdown(appointments, monthStart, addMonths(monthStart, 1, timeZone)),
+    monthLabel: capitalize(formatDate(monthStart, "monthYear", timeZone)),
     previousMonthLabel,
   };
 }

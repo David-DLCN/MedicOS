@@ -6,6 +6,7 @@
 import type { Clinic, ConsultationType, Doctor, Integration } from "@/lib/domain/types";
 import { APP_CONFIG } from "@/lib/config";
 import { DEFAULT_SCHEDULE } from "@/lib/domain/booking";
+import { DEMO_TIME_ZONE } from "@/lib/domain/time-zones";
 
 const currency = APP_CONFIG.currency;
 
@@ -14,6 +15,8 @@ export const clinic: Clinic = {
   name: "Consultorio Herrera",
   city: "Monterrey, N.L.",
   address: "Av. Ejemplo 123, consultorio 4, Col. Centro, Monterrey, N.L.",
+  // The demo renders in UTC so its fictional data never shifts (ADR 001).
+  timeZone: DEMO_TIME_ZONE,
 };
 
 export const doctor: Doctor = {

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { consultationTypes as sampleTypes } from "@/lib/data/mock/seed";
+import { DEFAULT_TIME_ZONE, isClinicTimeZone } from "@/lib/domain/time-zones";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildSampleRows } from "./sample-rows";
 
@@ -20,8 +21,11 @@ export interface SampleDataState {
 export async function loadSampleData(): Promise<SampleDataState> {
   const supabase = await createSupabaseServerClient();
 
-  const { data: doctor } = await supabase.from("doctors").select("id").maybeSingle();
+  const { data: doctor } = await supabase.from("doctors").select("id, clinics(time_zone)").maybeSingle();
   if (!doctor) return { error: "Primero configura tu consultorio." };
+  const clinic = doctor.clinics as { time_zone?: unknown } | { time_zone?: unknown }[] | null;
+  const storedZone = Array.isArray(clinic) ? clinic[0]?.time_zone : clinic?.time_zone;
+  const timeZone = isClinicTimeZone(storedZone) ? storedZone : DEFAULT_TIME_ZONE;
 
   const { count } = await supabase.from("patients").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) return { error: "Tu consultorio ya tiene pacientes: no cargamos ejemplos encima." };
@@ -32,7 +36,12 @@ export async function loadSampleData(): Promise<SampleDataState> {
     return { error: "Faltan los tipos de consulta iniciales; no podemos cargar los ejemplos." };
   }
 
-  const tables = buildSampleRows({ doctorId: doctor.id as string, typeIdByName, now: new Date() });
+  const tables = buildSampleRows({
+    doctorId: doctor.id as string,
+    typeIdByName,
+    now: new Date(),
+    timeZone,
+  });
 
   for (const [table, rows] of tables) {
     for (let start = 0; start < rows.length; start += BATCH) {

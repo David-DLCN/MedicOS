@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import type { TimeZone } from "@/lib/domain/time-zones";
 import type { DocumentCategory, PatientDocument } from "@/lib/domain/types";
 import { formatBytes, formatDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -49,9 +50,11 @@ type StoreState = "loading" | "ready" | "unavailable";
 export function PatientDocuments({
   patientId,
   documents,
+  timeZone,
 }: {
   patientId: string;
   documents: PatientDocument[];
+  timeZone: TimeZone;
 }) {
   const [uploads, setUploads] = useState<StoredDocument[]>([]);
   const [storeState, setStoreState] = useState<StoreState>("loading");
@@ -275,7 +278,7 @@ export function PatientDocuments({
                       ) : null}
                     </p>
                     <p className="truncate text-xs text-muted">
-                      {DOCUMENT_CATEGORY[doc.category]} · {formatDate(doc.createdAt)}
+                      {DOCUMENT_CATEGORY[doc.category]} · {formatDate(doc.createdAt, "medium", timeZone)}
                       {doc.size > 0 ? ` · ${formatBytes(doc.size)}` : ""}
                     </p>
                   </div>
