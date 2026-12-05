@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { connection } from "next/server";
 import { APP_CONFIG, INDEXABLE, SITE_URL } from "@/lib/config";
 import "./globals.css";
 
@@ -26,7 +27,10 @@ export const metadata: Metadata = {
   robots: INDEXABLE ? undefined : { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Render on demand: the Content-Security-Policy nonce changes with every request
+  // (src/middleware.ts), and a prerendered page would ship scripts without it.
+  await connection();
   return (
     <html lang="es">
       <body className={`${inter.variable} font-sans antialiased`}>{children}</body>

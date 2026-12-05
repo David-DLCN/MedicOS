@@ -19,14 +19,23 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | hecha |
 | T-006 | GitHub Actions: tsc, lint, build y pruebas (unitarias y de base de datos) en cada push y PR (`.github/workflows/ci.yml`, primera corrida en verde) | qa | — | T-004 | P0 | hecha |
-| T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | pendiente |
+| T-007 | Encabezados de seguridad (CSP, HSTS, frame-ancestors, Referrer-Policy) | seguridad | frontend | — | P0 | en revisión |
 | T-008 | Monitoreo de errores | seguridad | — | Cuenta de Sentry (dueño del producto) | P0 | bloqueada |
-| T-009 | Bitácora de acceso a pacientes y expedientes | backend-supabase | seguridad | — | P0 | pendiente |
+| T-009 | Bitácora de acceso a pacientes y expedientes (lecturas y cambios, 5 años, Ajustes › Actividad). Plan: ADR 002 y `entregas/T-009-arquitecto.md` | backend-supabase | seguridad | — | P0 | en curso |
+| T-009.1 | Migración `access_log`: tabla append-only con RLS, triggers en pacientes/citas/cobros/facturas, `record_view`, funciones públicas `volatile` con registro, purga de 5 años | backend-supabase | seguridad | — | P0 | pendiente |
+| T-009.2 | `src/lib/domain/activity.ts`: tipos y `queryActivity` puro | dominio | qa | — | P0 | pendiente |
+| T-009.3 | `DataSource`: `listActivity` y `recordView` (Supabase y demo con bitácora ficticia) | backend-supabase | — | T-009.1, T-009.2 | P0 | pendiente |
+| T-009.4 | Pantalla Ajustes › Actividad y `recordView` en ficha, detalle de cita y recibo | frontend | — | T-009.2, T-009.3 | P0 | pendiente |
+| T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | pendiente |
+| T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | pendiente |
+| T-009.7 | README y docs con la bitácora (después del commit) | arquitecto | — | T-009.6 | P1 | pendiente |
 | T-010 | Prueba de punta a punta del flujo de reserva con Playwright | qa | frontend | T-004 | P1 | pendiente |
 | T-011 | Actualizar `README.md` a la arquitectura actual | arquitecto | — | — | P1 | pendiente |
 | T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | hecha |
 | T-022 | Pruebas de `buildSampleRows`, `toTimeZone`/`toPublicClinic` (mappers) y `formatDate`/`formatTime` con zona | qa | backend-supabase | — | P1 | pendiente |
 | T-023 | Endurecer tokens públicos y coherencia de paciente entre cita, cobro y factura; cerrar una función interna (hallazgos menores de seguridad en T-021) | backend-supabase | seguridad, qa | — | P2 | pendiente |
+| T-024 | Exportar la bitácora de acceso de un consultorio (para auditoría) | backend-supabase | frontend, seguridad | T-009 | P2 | pendiente |
+| T-025 | Decidir qué pasa con la bitácora y el expediente al cerrar la cuenta de un médico (exportación previa) | arquitecto | seguridad | T-009 | P2 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
