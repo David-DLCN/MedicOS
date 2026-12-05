@@ -7,6 +7,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/db/**/*.db.test.ts"],
     globalSetup: ["tests/db/global-setup.ts"],
+    // Los archivos comparten una sola base y algunos toman candados exclusivos
+    // (alter table, grant, drop/create policy): en paralelo dan deadlock.
+    fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 120_000,
   },

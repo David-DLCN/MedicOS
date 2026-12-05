@@ -171,8 +171,7 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
     it("el médico no puede borrar su consultorio ni su perfil directamente", () =>
       asA(async (s) => {
         for (const sql of ["delete from public.clinics", "delete from public.doctors"]) {
-          const r = await s.try(sql);
-          expect(!r.ok || r.res.rowCount === 0).toBe(true);
+          expect(await errorOf(s, sql)).toMatch(/permission denied/);
         }
         await s.query("reset role");
         const [{ n }] = await s.rows<{ n: string }>("select count(*) as n from public.doctors");
@@ -265,17 +264,24 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
 describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", () => {
   it.each(allTables)("anon no lee %s directamente", (table) =>
     asAnon(async (s) => {
+      // Sin permiso de tabla sería "permission denied"; aquí el mecanismo es RLS (0 filas).
       const r = await s.try(`select * from public.${table}`);
-      expect(!r.ok || r.res.rowCount === 0).toBe(true);
+      expect(r.ok && r.res.rowCount === 0, `anon debe ver 0 filas por RLS en ${table}`).toBe(true);
     }),
   );
 
   it.each(allTables)("anon no puede editar ni borrar filas de %s", (table) =>
     asAnon(async (s) => {
+      if (table === "doctors" || table === "clinics") {
+        // La migración T-021 retira UPDATE/DELETE a anon: falla por permiso, no por RLS.
+        expect(await errorOf(s, `update public.${table} set id = id`)).toMatch(/permission denied/);
+        expect(await errorOf(s, `delete from public.${table}`)).toMatch(/permission denied/);
+        return;
+      }
       const upd = await s.try(`update public.${table} set id = id`);
-      expect(!upd.ok || upd.res.rowCount === 0).toBe(true);
+      expect(upd.ok && upd.res.rowCount === 0, `anon debe afectar 0 filas por RLS en ${table}`).toBe(true);
       const del = await s.try(`delete from public.${table}`);
-      expect(!del.ok || del.res.rowCount === 0).toBe(true);
+      expect(del.ok && del.res.rowCount === 0, `anon debe afectar 0 filas por RLS en ${table}`).toBe(true);
     }),
   );
 

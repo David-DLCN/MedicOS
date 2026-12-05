@@ -110,8 +110,7 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
           "update public.clinics set name = 'x'",
           "update public.doctors set clinic_id = clinic_id",
         ]) {
-          const r = await s.try(sql);
-          expect(!r.ok || r.res.rowCount === 0).toBe(true);
+          expect(await errorOf(s, sql)).toMatch(/permission denied/);
         }
       }));
   });
