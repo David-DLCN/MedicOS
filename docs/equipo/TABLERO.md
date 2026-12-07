@@ -33,7 +33,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-011 | Actualizar `README.md` a la arquitectura actual (detalle en `docs/arquitectura.md`) | arquitecto | — | — | P1 | en revisión |
 | T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | hecha |
 | T-022 | Pruebas de `buildSampleRows`, `toTimeZone`/`toPublicClinic` (mappers) y `formatDate`/`formatTime` con zona | qa | backend-supabase | — | P1 | pendiente |
-| T-023 | Endurecer tokens públicos y coherencia de paciente entre cita, cobro y factura; cerrar una función interna (hallazgos menores de seguridad en T-021) | backend-supabase | seguridad, qa | — | P2 | pendiente |
+| T-023 | Endurecer tokens públicos y coherencia de paciente entre cita, cobro y factura; cerrar una función interna (hallazgos menores de seguridad en T-021); cupo propio para cancelar desde el enlace (revisión de T-026) | backend-supabase | seguridad, qa | — | P2 | pendiente |
 | T-024 | Exportar la bitácora de acceso de un consultorio (para auditoría) | backend-supabase | frontend, seguridad | T-009 | P2 | pendiente |
 | T-025 | Decidir qué pasa con la bitácora y el expediente al cerrar la cuenta de un médico (exportación previa) | arquitecto | seguridad | T-009 | P2 | pendiente |
 | T-026 | Límites de frecuencia en las páginas de enlaces públicos (cita, calendario de la cita y autofactura). Plan: ADR 003 y `entregas/T-026-arquitecto.md` | backend-supabase | seguridad | — | P1 | en curso |
@@ -41,8 +41,9 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-026.2 | `PublicLinkResult` en `DataSource` (Supabase y demo), `rateLimitSeconds` y mensaje en `cancelBooking` | backend-supabase | — | T-026.1 | P1 | en revisión |
 | T-026.3 | Aviso "enlace pausado" en `/cita/[token]` y `/facturar/[token]`; 429 con `Retry-After` en el `.ics` | frontend | — | T-026.2 | P1 | en revisión |
 | T-026.4 | Pruebas del límite (`test:db`, concurrencia, permisos, ventana de 60 min) y del helper | qa | backend-supabase | T-026.1 (T-026.2 para las unitarias) | P1 | en revisión |
-| T-026.5 | Revisión de seguridad de T-026 | seguridad | — | T-026.1 a T-026.4 | P1 | pendiente |
+| T-026.5 | Revisión de seguridad de T-026 | seguridad | — | T-026.1 a T-026.4 | P1 | en revisión |
 | T-026.6 | Docs con el ADR 003 (después del commit y de T-011) | arquitecto | — | T-026.5, T-011 | P2 | pendiente |
+| T-027 | Protección en el borde contra peticiones masivas a la API pública (reglas de la plataforma de hosting y de Supabase, tiempos máximos de consulta) | seguridad | arquitecto | Proveedor y plan (dueño del producto) | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
