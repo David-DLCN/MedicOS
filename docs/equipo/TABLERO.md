@@ -39,7 +39,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-026 | Límites de frecuencia en las páginas de enlaces públicos (cita, calendario de la cita y autofactura). Plan: ADR 003 y `entregas/T-026-arquitecto.md` | backend-supabase | seguridad | — | P1 | en curso |
 | T-026.1 | Migración `link_rate_limit`: tabla de contadores por token, `link_rate_limit_take`, purga perezosa, límite en `booking_view`/`self_invoice_context`/`cancel_booking`, ventana de duplicados de enlaces a 60 min | backend-supabase | seguridad | — | P1 | en revisión |
 | T-026.2 | `PublicLinkResult` en `DataSource` (Supabase y demo), `rateLimitSeconds` y mensaje en `cancelBooking` | backend-supabase | — | T-026.1 | P1 | en revisión |
-| T-026.3 | Aviso "enlace pausado" en `/cita/[token]` y `/facturar/[token]`; 429 con `Retry-After` en el `.ics` | frontend | — | T-026.2 | P1 | pendiente |
+| T-026.3 | Aviso "enlace pausado" en `/cita/[token]` y `/facturar/[token]`; 429 con `Retry-After` en el `.ics` | frontend | — | T-026.2 | P1 | en revisión |
 | T-026.4 | Pruebas del límite (`test:db`, concurrencia, permisos, ventana de 60 min) y del helper | qa | backend-supabase | T-026.1 (T-026.2 para las unitarias) | P1 | en revisión |
 | T-026.5 | Revisión de seguridad de T-026 | seguridad | — | T-026.1 a T-026.4 | P1 | pendiente |
 | T-026.6 | Docs con el ADR 003 (después del commit y de T-011) | arquitecto | — | T-026.5, T-011 | P2 | pendiente |

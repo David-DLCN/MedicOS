@@ -6,7 +6,7 @@ afterAll(closePool);
 // T-026 (ADR 003): límite de 30 peticiones por enlace cada 10 minutos, dentro de
 // booking_view, self_invoice_context y cancel_booking. Solo datos ficticios.
 
-const anon: Actor = { role: "anon" };
+const anon = { role: "anon" } as const;
 const B_PATIENT = "b0000000-0000-4000-8000-000000000004";
 const B_APPT = "b0000000-0000-4000-8000-000000000005";
 const B_TOKEN = "b0000000-0000-4000-8000-0000000000f5";
