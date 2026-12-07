@@ -14,7 +14,7 @@ import { mockSource } from "./mock/source";
 import { supabaseSource } from "./supabase/source";
 import type { DataSource, DateRange, DirectoryFilters, PracticeContext } from "./types";
 
-export type { DateRange, DirectoryFilters, PracticeContext, SelfInvoiceView } from "./types";
+export type { DateRange, DirectoryFilters, PracticeContext, PublicLinkResult, SelfInvoiceView } from "./types";
 export type {
   ActivityEntry,
   ActivityKind,

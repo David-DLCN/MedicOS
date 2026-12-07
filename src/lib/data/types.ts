@@ -51,6 +51,16 @@ export interface SelfInvoiceView {
   invoice: { folio: string; uuid: string; issuedAt: string; receiverRfc: string } | null;
 }
 
+/**
+ * Result of opening a public link (token in the URL). The database limits how
+ * often one link can be opened (ADR 003): when paused, nothing about the link
+ * is returned, only how long to wait.
+ */
+export type PublicLinkResult<T> =
+  | { status: "ok"; value: T }
+  | { status: "not_found" }
+  | { status: "rate_limited"; retryAfterSeconds: number };
+
 export interface DataSource {
   /** Null when the signed-in user has not set up a practice yet (live mode). */
   getPracticeContext(): Promise<PracticeContext | null>;
@@ -66,7 +76,7 @@ export interface DataSource {
   getInvoiceForTransaction(transactionId: ID): Promise<Invoice | null>;
   listInvoices(): Promise<Invoice[]>;
   listIntegrations(): Promise<Integration[]>;
-  getSelfInvoiceView(token: string): Promise<SelfInvoiceView | null>;
+  getSelfInvoiceView(token: string): Promise<PublicLinkResult<SelfInvoiceView>>;
   /** Busy time imported from other calendars (.ics), overlapping the range. */
   listCalendarEvents(range: DateRange): Promise<CalendarEvent[]>;
   /** Access log of the practice (newest first), filtered and paginated by id cursor. */
@@ -81,7 +91,7 @@ export interface DataSource {
   listPublicDoctors(filters: DirectoryFilters): Promise<PublicDoctorSummary[]>;
   getPublicDoctor(slug: string): Promise<PublicDoctor | null>;
   listBusyTimes(slug: string, range: DateRange): Promise<BusyInterval[]>;
-  getBooking(token: string): Promise<BookingView | null>;
+  getBooking(token: string): Promise<PublicLinkResult<BookingView>>;
 }
 
 export interface DirectoryFilters {

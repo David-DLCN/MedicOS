@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { IS_LIVE } from "@/lib/config";
 import { getNow, getPublicDoctor, listBusyTimes } from "@/lib/data/repository";
+import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
 import { availableDays } from "@/lib/domain/availability";
 import { addDays } from "@/lib/domain/dates";
 import { toE164Mx } from "@/lib/domain/phone";
@@ -131,6 +132,10 @@ export async function cancelBooking(_: CancelState, form: FormData): Promise<Can
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("cancel_booking", { p_token: token });
   if (error) {
+    // Too many requests on this link (ADR 003): expected, not logged.
+    if (rateLimitSeconds(error) !== null) {
+      return { error: "Demasiados intentos con este enlace. Espera unos minutos e intenta de nuevo." };
+    }
     console.error("[booking] cancel error:", error.message);
     return { error: "No pudimos cancelar. Intenta de nuevo o llama al consultorio." };
   }

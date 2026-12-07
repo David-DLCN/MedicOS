@@ -3,7 +3,7 @@ import "server-only";
  * Live data source. Queries run with the signed-in doctor's session, so Row
  * Level Security (supabase/migrations) limits every result to their own data.
  */
-import type { DataSource, DateRange, SelfInvoiceView } from "@/lib/data/types";
+import type { DataSource, DateRange, PublicLinkResult, SelfInvoiceView } from "@/lib/data/types";
 import { integrations } from "@/lib/data/mock/seed";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ID } from "@/lib/domain/types";
@@ -22,6 +22,7 @@ import {
   toTimeZone,
   toTransaction,
 } from "./mappers";
+import { rateLimitSeconds } from "./rate-limit";
 
 /** PostgREST returns at most 1 000 rows per request: page through everything. */
 const PAGE = 1000;
@@ -214,14 +215,16 @@ export const supabaseSource: DataSource = {
     // Fail closed: no detail screen without its log line.
     if (error) throw new Error(`record_view failed: ${error.message}`);
   },
-  async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+  async getSelfInvoiceView(token): Promise<PublicLinkResult<SelfInvoiceView>> {
+    if (!UUID.test(token)) return { status: "not_found" };
     const db = await createSupabaseServerClient();
     const { data, error } = await db.rpc("self_invoice_context", { p_token: token }).maybeSingle();
+    const wait = rateLimitSeconds(error);
+    if (wait !== null) return { status: "rate_limited", retryAfterSeconds: wait };
     if (error) throw new Error(error.message);
-    if (!data) return null;
+    if (!data) return { status: "not_found" };
     const row = data as Row;
-    return {
+    const value: SelfInvoiceView = {
       transactionId: row.transaction_id,
       amount: { amount: row.amount, currency: row.currency },
       method: row.method,
@@ -248,6 +251,7 @@ export const supabaseSource: DataSource = {
           }
         : null,
     };
+    return { status: "ok", value };
   },
   async listPublicDoctors(filters) {
     const db = await createSupabaseServerClient();
@@ -309,14 +313,16 @@ export const supabaseSource: DataSource = {
       endsAt: new Date(row.ends_at).toISOString(),
     }));
   },
-  async getBooking(token): Promise<BookingView | null> {
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+  async getBooking(token): Promise<PublicLinkResult<BookingView>> {
+    if (!UUID.test(token)) return { status: "not_found" };
     const db = await createSupabaseServerClient();
     const { data, error } = await db.rpc("booking_view", { p_token: token });
+    const wait = rateLimitSeconds(error);
+    if (wait !== null) return { status: "rate_limited", retryAfterSeconds: wait };
     if (error) throw new Error(error.message);
-    if (!data) return null;
+    if (!data) return { status: "not_found" };
     const row = data as Row;
-    return {
+    const value: BookingView = {
       status: row.status,
       startsAt: new Date(row.startsAt).toISOString(),
       endsAt: new Date(row.endsAt).toISOString(),
@@ -328,5 +334,6 @@ export const supabaseSource: DataSource = {
       clinic: toPublicClinic(row.clinic, "booking_view"),
       cancelUntil: new Date(row.cancelUntil).toISOString(),
     };
+    return { status: "ok", value };
   },
 };
