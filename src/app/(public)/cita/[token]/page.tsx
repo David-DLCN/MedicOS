@@ -6,6 +6,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { CancelBooking } from "@/features/booking/cancel-booking";
+import { LinkPaused } from "@/features/public-links/link-paused";
 import { IS_DEMO_DATA } from "@/lib/config";
 import { fullAddress } from "@/lib/domain/booking";
 import { getBooking, getNow } from "@/lib/data/repository";
@@ -21,8 +22,10 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function BookingPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { token } = await params;
   const isNew = (await searchParams).nueva === "1";
-  const booking = await getBooking(token);
-  if (!booking) notFound();
+  const result = await getBooking(token);
+  if (result.status === "not_found") notFound();
+  if (result.status === "rate_limited") return <LinkPaused />;
+  const booking = result.value;
 
   const now = getNow();
   const timeZone = booking.clinic.timeZone;

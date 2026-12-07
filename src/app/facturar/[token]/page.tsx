@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FileCheck2 } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { SelfInvoiceForm } from "@/features/invoicing/self-invoice-form";
+import { LinkPaused } from "@/features/public-links/link-paused";
 import { IS_DEMO_DATA } from "@/lib/config";
 import { getSelfInvoiceView } from "@/lib/data/repository";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -14,8 +15,21 @@ type Params = Promise<{ token: string }>;
 /** Public, patient-facing self-invoice page (autofactura). No login: the link token grants access. */
 export default async function SelfInvoicePage({ params }: { params: Params }) {
   const { token } = await params;
-  const view = await getSelfInvoiceView(token);
-  if (!view) notFound();
+  const result = await getSelfInvoiceView(token);
+  if (result.status === "not_found") notFound();
+  if (result.status === "rate_limited") {
+    return (
+      <div data-palette="patient" className="min-h-dvh bg-background px-4 py-8">
+        <main className="mx-auto max-w-lg">
+          <div className="mb-6">
+            <Logo />
+          </div>
+          <LinkPaused />
+        </main>
+      </div>
+    );
+  }
+  const view = result.value;
 
   const concept = `${view.consultationName} · ${view.specialty}`;
   const invoice = view.invoice;

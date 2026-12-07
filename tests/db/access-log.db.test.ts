@@ -287,7 +287,7 @@ describe.skipIf(!dbAvailable())("Bitácora: reserva y cancelación públicas", (
 });
 
 describe.skipIf(!dbAvailable())("Bitácora: lecturas por enlaces públicos", () => {
-  it("booking_view registra una lectura booking_link y la segunda dentro de 10 minutos no se duplica", () =>
+  it("booking_view registra una lectura booking_link y la segunda dentro de 60 minutos no se duplica", () =>
     escenario(anon, async ({ s, leer }) => {
       await s.query("select public.booking_view($1)", [B_TOKEN]);
       await s.query("select public.booking_view($1)", [B_TOKEN]);
@@ -305,7 +305,7 @@ describe.skipIf(!dbAvailable())("Bitácora: lecturas por enlaces públicos", () 
       });
     }));
 
-  it("booking_view vuelve a registrar cuando la lectura anterior tiene más de 10 minutos", () =>
+  it("booking_view vuelve a registrar cuando la lectura anterior tiene más de 60 minutos", () =>
     escenario(
       anon,
       async ({ s, leer }) => {
@@ -315,7 +315,7 @@ describe.skipIf(!dbAvailable())("Bitácora: lecturas por enlaces públicos", () 
       async (s) => {
         await s.query(
           `insert into public.access_log (doctor_id, occurred_at, action, entity, entity_id, patient_id, origin)
-           values ($1, now() - interval '11 minutes', 'view', 'appointment', $2, $3, 'booking_link')`,
+           values ($1, now() - interval '61 minutes', 'view', 'appointment', $2, $3, 'booking_link')`,
           [B.doctor, B_APPT, B_PATIENT],
         );
       },
