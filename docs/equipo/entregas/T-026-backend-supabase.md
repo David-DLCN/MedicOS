@@ -63,6 +63,8 @@
   `invalid_entity` con id nulo.
 - `seguridad` (T-026.5): revisar la migración (expone un comportamiento nuevo en funciones públicas).
 
+- Hallazgo B1 de `seguridad`: uuid estricto compartido en `src/lib/data/ids.ts` (`isUuid`), usado por `source.ts` y `cancelBooking`; un token mal formado responde "No encontramos esta cita." sin llamar a la base ni escribir en el log.
+
 **Preguntas para el dueño del producto:**
 - Aplicar en Supabase, después de `20261207000000_access_log.sql`, y **en el mismo despliegue** que el
   código de T-026: `20261208000000_link_rate_limit.sql`.
