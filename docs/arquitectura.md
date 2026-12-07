@@ -38,6 +38,10 @@ página / cargador (src/features/*/get-*-data.ts)
 - Visitantes sin cuenta: nunca leen tablas; llaman funciones SQL `security definer` que devuelven lo
   mínimo (`public_doctors`, `public_doctor`, `public_busy`, `book_appointment`, `booking_view`,
   `cancel_booking`, `self_invoice_context`).
+- Límite por enlace ([ADR 003](equipo/decisiones/003-limites-de-frecuencia.md)): `booking_view`,
+  `cancel_booking` y `self_invoice_context` cuentan las peticiones por cita o cobro (sin IP) y, al
+  pasarse, responden `rate_limited`. La capa de datos lo entrega como `PublicLinkResult`; la página
+  muestra "enlace pausado" y el `.ics` responde 429. En demo nunca limita.
 - Demo: "hoy" fijo (`DEMO_NOW` en `src/lib/config.ts`) y zona `UTC` (`DEMO_TIME_ZONE`). Los pagos se
   derivan de las citas, así que cada ingreso corresponde a una consulta concreta.
 
@@ -59,6 +63,8 @@ consultorio, no 24 h. Agregar una zona exige migración y cambio en `time-zones.
 - **Lecturas:** abrir una ficha, un detalle de cita o un recibo llama a `recordView` (una vez por
   petición); los enlaces públicos de cita y autofactura registran dentro de su función SQL. Los
   listados no cuentan. Si no se puede registrar, la página no se muestra.
+- **Duplicados:** una lectura por entidad cada minuto desde la app y cada **60 minutos** desde los
+  enlaces públicos (ADR 003 §5).
 - **Origen** de cada línea: app, reserva en línea, enlace de cita, enlace de factura o sistema.
 - **Sin** nombres, valores, IP ni navegador.
 - **5 años:** nadie edita ni borra filas recientes (ni la app ni la llave de servicio). La purga

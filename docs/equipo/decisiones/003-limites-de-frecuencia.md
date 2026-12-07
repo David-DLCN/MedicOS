@@ -1,6 +1,6 @@
 # 003 · Límites de frecuencia en los enlaces públicos
 
-**Fecha:** 2026-12-07 · **Estado:** propuesta (T-026) · **Afecta a:** backend-supabase, frontend, qa, seguridad.
+**Fecha:** 2026-12-07 · **Estado:** aceptada (T-026) · **Afecta a:** backend-supabase, frontend, qa, seguridad.
 Modifica el ADR 002 (§3, ventana de duplicados de los enlaces públicos).
 
 ## Contexto

@@ -448,6 +448,7 @@ describe.skipIf(!dbAvailable())("Bitácora: lecturas simultáneas (varias conexi
     const c = await getPool().connect();
     try {
       await c.query("begin");
+      await c.query("delete from public.link_rate_limit where entity_id = any($1)", [[CB.appt, CB.tx]]);
       await c.query("delete from public.transactions where id = $1", [CB.tx]);
       await c.query("delete from public.appointments where id = $1", [CB.appt]);
       await c.query("delete from public.patients where id = any($1)", [[CB.patient, CA.patient]]);

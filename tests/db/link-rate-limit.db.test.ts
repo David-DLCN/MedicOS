@@ -470,12 +470,13 @@ describe.skipIf(!dbAvailable())("Límite de frecuencia: concurrencia real", () =
     expect(await hits("invoice_link", CC.tx)).toBe(LIMITE);
   });
 
-  it("mezcla simultánea de lecturas y cancelaciones nunca supera el límite", async () => {
+  it("mezcla simultánea de lecturas y cancelaciones deja pasar exactamente 30 y limita 10", async () => {
     await reiniciarContador();
     await getPool().query("update public.appointments set status = 'scheduled', cancelled_at = null where id = $1", [CC.appt]);
     const [a, b] = await Promise.all([disparar(20, VISTA, CC.token), disparar(20, CANCELAR, CC.token)]);
     expect(a.otras + b.otras).toBe(0);
-    expect(a.ok + b.ok).toBeLessThanOrEqual(LIMITE);
-    expect(await hits("booking_link", CC.appt)).toBeLessThanOrEqual(LIMITE);
+    expect(a.ok + b.ok).toBe(LIMITE);
+    expect(a.limitadas + b.limitadas).toBe(10);
+    expect(await hits("booking_link", CC.appt)).toBe(LIMITE);
   });
 });

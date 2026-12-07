@@ -43,7 +43,7 @@ src/
     format.ts        Dinero, fechas y números con Intl (la zona se pasa siempre)
   middleware.ts      Sesión de Supabase y Content-Security-Policy
 supabase/migrations/ Esquema, RLS y funciones SQL
-tests/               Unitarias (tests/domain, tests/calendar) y de base de datos (tests/db)
+tests/               Unitarias (tests/domain, tests/calendar, tests/lib) y de base de datos (tests/db)
 ```
 
 - **Datos:** la UI lee **solo** de `src/lib/data/repository.ts`, que elige `mock/source.ts` o
@@ -77,11 +77,14 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261205000000_clinic_time_zone` | `check` de zonas permitidas y zona en las funciones públicas y en `create_my_practice` |
 | `20261206000000_restrict_doctor_clinic_updates` | Permisos por columna en `doctors` y `clinics`; sin altas ni borrados directos |
 | `20261207000000_access_log` | Bitácora de acceso de solo agregar, triggers, `record_view` y purga a 5 años |
+| `20261208000000_link_rate_limit` | Límite por enlace en `booking_view`, `self_invoice_context` y `cancel_booking` ([ADR 003](docs/equipo/decisiones/003-limites-de-frecuencia.md)); ventana de duplicados de los enlaces en la bitácora a 60 min |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.
 - **Cómo aplicarlas:** en Supabase › SQL Editor, cada archivo en orden. `access_log` debe aplicarse
   **antes o junto con** el despliegue que la usa: sin ella, fichas, citas y recibos fallan a propósito.
+  `link_rate_limit` va **después** de `access_log` y en el **mismo despliegue** que el código de T-026
+  (cambia lo que devuelven las funciones de los enlaces públicos).
 - **`pg_cron`:** actívalo en Database › Extensions y programa la purga con el comando de la
   [nota de T-009](docs/equipo/entregas/T-009-backend-supabase.md). No hay prisa: nada vence antes de
   2031.

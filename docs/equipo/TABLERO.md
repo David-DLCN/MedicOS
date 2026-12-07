@@ -42,7 +42,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-026.3 | Aviso "enlace pausado" en `/cita/[token]` y `/facturar/[token]`; 429 con `Retry-After` en el `.ics` | frontend | — | T-026.2 | P1 | en revisión |
 | T-026.4 | Pruebas del límite (`test:db`, concurrencia, permisos, ventana de 60 min) y del helper | qa | backend-supabase | T-026.1 (T-026.2 para las unitarias) | P1 | en revisión |
 | T-026.5 | Revisión de seguridad de T-026 | seguridad | — | T-026.1 a T-026.4 | P1 | en revisión |
-| T-026.6 | Docs con el ADR 003 (después del commit y de T-011) | arquitecto | — | T-026.5, T-011 | P2 | pendiente |
+| T-026.6 | Docs con el ADR 003 (después del commit y de T-011) | arquitecto | — | T-026.5, T-011 | P2 | en revisión |
 | T-027 | Protección en el borde contra peticiones masivas a la API pública (reglas de la plataforma de hosting y de Supabase, tiempos máximos de consulta) | seguridad | arquitecto | Proveedor y plan (dueño del producto) | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)

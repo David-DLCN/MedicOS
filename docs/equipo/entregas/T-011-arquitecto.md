@@ -26,5 +26,14 @@ Sin secretos, URLs privadas ni detalles explotables.
 - `docs/guia-de-diseno.md` y `docs/integraciones/doctoralia.md` no se tocaron (no citan nada obsoleto
   de la arquitectura).
 
+**Corrección pedida por `revisor` (incluye T-026.6):**
+- `README.md`: `tests/lib` en el mapa de pruebas; fila de `20261208000000_link_rate_limit` en la tabla
+  de migraciones; aplicar después de `access_log` y en el mismo despliegue que el código de T-026.
+- `docs/arquitectura.md`: límite por enlace en las funciones con token (enlace al ADR 003) y ventana
+  de duplicados de los enlaces a 60 min en la bitácora.
+- ADR 003 pasa a **aceptada**. `TABLERO.md`: T-026.6 en revisión.
+- Comprobado: la migración, `tests/lib/rate-limit.test.ts`, `PublicLinkResult` y el 429 del `.ics`
+  existen; ventanas de 1 min (app) y 60 min (enlaces) tomadas de las migraciones. Sin comandos nuevos.
+
 **Solicitudes a otros agentes:** `revisor`: revisar textos.
 **Preguntas para el dueño del producto:** ninguna nueva (sigue pendiente activar `pg_cron`).
