@@ -5,7 +5,18 @@ import { eventIcs } from "@/lib/calendar/ics-export";
 /** Downloads the appointment as an .ics file (Google, Apple and Outlook calendars). */
 export async function GET(_: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const booking = await getBooking(token);
+  const result = await getBooking(token);
+  if (result.status === "rate_limited") {
+    return new NextResponse("Demasiadas solicitudes. Intenta de nuevo en unos minutos.", {
+      status: 429,
+      headers: {
+        "Retry-After": String(result.retryAfterSeconds),
+        "Cache-Control": "no-store",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
+  }
+  const booking = result.status === "ok" ? result.value : null;
   if (!booking || booking.status === "cancelled") return new NextResponse("No encontrado", { status: 404 });
 
   const doctor = `${booking.doctor.title} ${booking.doctor.fullName}`;

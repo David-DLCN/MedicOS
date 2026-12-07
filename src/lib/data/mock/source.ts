@@ -1,5 +1,5 @@
 /** Demo data source: the deterministic fictional dataset, no login. */
-import type { DataSource, DateRange, SelfInvoiceView } from "@/lib/data/types";
+import type { DataSource, DateRange, PublicLinkResult, SelfInvoiceView } from "@/lib/data/types";
 import type { Invoice, PatientDocument } from "@/lib/domain/types";
 import { queryActivity, type ActivityEntry } from "@/lib/domain/activity";
 import { generateSampleActivity } from "./activity";
@@ -89,15 +89,16 @@ export const mockSource: DataSource = {
   async recordView() {
     // The demo log is fixed: opening a screen does not add lines.
   },
-  async getSelfInvoiceView(token): Promise<SelfInvoiceView | null> {
+  // Public links: the demo never rate-limits (there is no database to protect).
+  async getSelfInvoiceView(token): Promise<PublicLinkResult<SelfInvoiceView>> {
     const { transactions, appointments, patients, invoices } = data();
     const transaction = transactions.find((txn) => txn.id === token);
-    if (!transaction || transaction.status !== "paid") return null;
+    if (!transaction || transaction.status !== "paid") return { status: "not_found" };
     const appointment = appointments.find((apt) => apt.id === transaction.appointmentId);
     const patient = patients.find((p) => p.id === transaction.patientId);
-    if (!appointment || !patient) return null;
+    if (!appointment || !patient) return { status: "not_found" };
     const invoice = invoices.find((inv) => inv.transactionId === transaction.id);
-    return {
+    const value: SelfInvoiceView = {
       transactionId: transaction.id,
       amount: transaction.amount,
       method: transaction.method,
@@ -119,6 +120,7 @@ export const mockSource: DataSource = {
         ? { folio: invoice.folio, uuid: invoice.uuid, issuedAt: invoice.issuedAt, receiverRfc: invoice.receiver.rfc }
         : null,
     };
+    return { status: "ok", value };
   },
   async listPublicDoctors(filters): Promise<PublicDoctorSummary[]> {
     return DEMO_DIRECTORY.filter(
@@ -162,14 +164,14 @@ export const mockSource: DataSource = {
     }
     return busy;
   },
-  async getBooking(token): Promise<BookingView | null> {
+  async getBooking(token): Promise<PublicLinkResult<BookingView>> {
     const booking = decodeDemoBooking(token);
-    if (!booking) return null;
+    if (!booking) return { status: "not_found" };
     const publicDoctor = DEMO_DIRECTORY.find((d) => d.slug === booking.slug);
     const type = publicDoctor?.consultationTypes.find((t) => t.id === booking.typeId);
-    if (!publicDoctor || !type) return null;
+    if (!publicDoctor || !type) return { status: "not_found" };
     const starts = new Date(booking.startsAt);
-    return {
+    const value: BookingView = {
       status: "scheduled",
       startsAt: starts.toISOString(),
       endsAt: new Date(starts.getTime() + type.durationMinutes * 60000).toISOString(),
@@ -186,5 +188,6 @@ export const mockSource: DataSource = {
       clinic: publicDoctor.clinic,
       cancelUntil: new Date(starts.getTime() - publicDoctor.noticeMinutes * 60000).toISOString(),
     };
+    return { status: "ok", value };
   },
 };

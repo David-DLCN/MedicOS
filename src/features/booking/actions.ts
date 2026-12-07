@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { IS_LIVE } from "@/lib/config";
+import { isUuid } from "@/lib/data/ids";
 import { getNow, getPublicDoctor, listBusyTimes } from "@/lib/data/repository";
+import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
 import { availableDays } from "@/lib/domain/availability";
 import { addDays } from "@/lib/domain/dates";
 import { toE164Mx } from "@/lib/domain/phone";
@@ -22,6 +24,8 @@ export interface CancelState {
 }
 
 /** Codes raised by book_appointment (supabase/migrations/20261201000000_online_booking.sql). */
+const NOT_FOUND = "No encontramos esta cita.";
+
 const BOOKING_ERRORS: Record<string, string> = {
   consent_required: "Para agendar necesitas aceptar el aviso de privacidad.",
   doctor_not_found: "Este médico ya no recibe reservas en línea.",
@@ -126,11 +130,16 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
 export async function cancelBooking(_: CancelState, form: FormData): Promise<CancelState> {
   const token = String(form.get("token") ?? "");
   if (!IS_LIVE) return { message: "Es una demostración: la cita no se guardó, así que no hay nada que cancelar." };
-  if (!/^[0-9a-f-]{36}$/i.test(token)) return { error: "Este enlace no es válido." };
+  // Malformed token: same answer as an unknown one, without touching the database (no log noise).
+  if (!isUuid(token)) return { error: NOT_FOUND };
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("cancel_booking", { p_token: token });
   if (error) {
+    // Too many requests on this link (ADR 003): expected, not logged.
+    if (rateLimitSeconds(error) !== null) {
+      return { error: "Demasiados intentos con este enlace. Espera unos minutos e intenta de nuevo." };
+    }
     console.error("[booking] cancel error:", error.message);
     return { error: "No pudimos cancelar. Intenta de nuevo o llama al consultorio." };
   }
@@ -141,6 +150,6 @@ export async function cancelBooking(_: CancelState, form: FormData): Promise<Can
     case "too_late":
       return { error: "Ya no se puede cancelar en línea. Llama al consultorio." };
     default:
-      return { error: "No encontramos esta cita." };
+      return { error: NOT_FOUND };
   }
 }

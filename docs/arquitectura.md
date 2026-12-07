@@ -1,0 +1,111 @@
+# Arquitectura de MedicOS
+
+Detalle del [`README.md`](../README.md). Describe el código de hoy; las decisiones con contexto y
+alternativas están en [`docs/equipo/decisiones/`](equipo/decisiones).
+
+## Rutas
+
+| Ruta | Grupo | Qué es |
+|---|---|---|
+| `/dashboard`, `/appointments`, `/patients`, `/finance`, `/settings` | `(doctor)` | Las 5 secciones del menú del médico (`src/components/layout/nav-items.ts`) |
+| `/appointments/[appointmentId]`, `/patients/[patientId]` | `(doctor)` | Detalle de cita y ficha del paciente (registran lectura) |
+| `/finance/close` | `(doctor)` | Cierre de caja diario |
+| `/settings/{profile,consultations,website,integrations,activity}` | `(doctor)` | Pestañas de Ajustes; `activity` es la bitácora |
+| `/` y `/medicos` | `(public)` | Directorio de médicos publicados |
+| `/medicos/[slug]`, `/medicos/[slug]/agendar` | `(public)` | Página del médico y reserva |
+| `/cita/[token]`, `/cita/[token]/calendario` | `(public)` | Enlace privado de la cita y su archivo `.ics` |
+| `/privacidad` | `(public)` | Aviso de privacidad (borrador) |
+| `/facturar/[token]` | — | Autofactura CFDI del paciente |
+| `/receipts/[transactionId]` | — | Recibo de honorarios imprimible (registra lectura) |
+| `/login`, `/onboarding`, `/restablecer`, `/auth/callback` | — | Cuentas (solo en vivo; en demo, las tres primeras redirigen al panel) |
+| `/api/health` | — | Modo y estado de la configuración, sin valores secretos |
+
+En vivo, `src/middleware.ts` manda a `/login` a quien no tiene sesión, salvo en las rutas públicas
+(`PUBLIC_PREFIXES`).
+
+## Capa de datos
+
+```
+página / cargador (src/features/*/get-*-data.ts)
+  → src/lib/data/repository.ts        fachada única; memoiza con cache() lo que se pide varias veces
+    → DataSource (src/lib/data/types.ts)
+      → mock/source.ts                demo: conjunto ficticio determinista (mock/seed.ts, generate.ts)
+      → supabase/source.ts            en vivo: consultas con RLS + mappers.ts a tipos de dominio
+  → src/lib/domain/*                  cálculos puros sobre los tipos de dominio
+```
+
+- Escrituras: server actions en `src/features/**/actions.ts` (solo en vivo).
+- Visitantes sin cuenta: nunca leen tablas; llaman funciones SQL `security definer` que devuelven lo
+  mínimo (`public_doctors`, `public_doctor`, `public_busy`, `book_appointment`, `booking_view`,
+  `cancel_booking`, `self_invoice_context`).
+- Límite por enlace ([ADR 003](equipo/decisiones/003-limites-de-frecuencia.md)): `booking_view`,
+  `cancel_booking` y `self_invoice_context` cuentan las peticiones por cita o cobro (sin IP) y, al
+  pasarse, responden `rate_limited`. La capa de datos lo entrega como `PublicLinkResult`; la página
+  muestra "enlace pausado" y el `.ics` responde 429. En demo nunca limita.
+- Demo: "hoy" fijo (`DEMO_NOW` en `src/lib/config.ts`) y zona `UTC` (`DEMO_TIME_ZONE`). Los pagos se
+  derivan de las citas, así que cada ingreso corresponde a una consulta concreta.
+
+## Zona horaria
+
+[ADR 001](equipo/decisiones/001-zona-horaria-por-consultorio.md). Fuente de verdad:
+`clinics.time_zone`, limitada por un `check` a las 12 zonas de `src/lib/domain/time-zones.ts` (deben
+coincidir). La zona se deduce de la ciudad. Llega a la UI en el contexto del consultorio y en las
+vistas públicas; los componentes la reciben como prop. "Sumar días" son días de calendario del
+consultorio, no 24 h. Agregar una zona exige migración y cambio en `time-zones.ts`.
+
+## Bitácora de acceso
+
+[ADR 002](equipo/decisiones/002-bitacora-de-acceso.md). Tabla `access_log` de solo agregar.
+
+- **Cambios:** triggers en `patients`, `appointments`, `transactions` e `invoices` registran altas,
+  ediciones (solo **nombres** de columnas) y borrados, vengan de la app, de las funciones públicas o de
+  una cascada.
+- **Lecturas:** abrir una ficha, un detalle de cita o un recibo llama a `recordView` (una vez por
+  petición); los enlaces públicos de cita y autofactura registran dentro de su función SQL. Los
+  listados no cuentan. Si no se puede registrar, la página no se muestra.
+- **Duplicados:** una lectura por entidad cada minuto desde la app y cada **60 minutos** desde los
+  enlaces públicos (ADR 003 §5).
+- **Origen** de cada línea: app, reserva en línea, enlace de cita, enlace de factura o sistema.
+- **Sin** nombres, valores, IP ni navegador.
+- **5 años:** nadie edita ni borra filas recientes (ni la app ni la llave de servicio). La purga
+  diaria necesita `pg_cron` (ver README); lo primero vence en diciembre de 2031.
+- **Pantalla:** Ajustes › Actividad, solo lectura, filtros por tipo y paciente. En demo muestra una
+  bitácora ficticia y `recordView` no guarda nada.
+
+Reglas para código nuevo: toda tabla nueva con datos del paciente agrega el trigger; toda pantalla de
+detalle de un paciente llama a `recordView`. Un `loading.tsx` en `(doctor)` o en la raíz haría que la
+precarga de enlaces ejecute páginas de detalle: en ese caso, `prefetch={false}` en esos enlaces.
+
+## Encabezados de seguridad
+
+- `next.config.ts`: HSTS (solo producción), `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy: same-origin` (los enlaces llevan token en la ruta), `Permissions-Policy` y
+  `Cross-Origin-Opener-Policy`.
+- `src/middleware.ts`: `Content-Security-Policy` con un nonce nuevo por petición; scripts solo con
+  nonce (`'strict-dynamic'`), sin marcos ni incrustación, `connect-src` propio más el origen de
+  Supabase.
+- **Por qué todo es dinámico:** una página prerenderizada saldría sin nonce y el navegador bloquearía
+  sus scripts. Por eso `src/app/layout.tsx` llama a `connection()`. No quitarlo mientras la CSP use
+  nonce.
+- **Ampliar la política** (captcha, Storage, pagos): editar `contentSecurityPolicy()` en
+  `src/middleware.ts` y, si hace falta, `Permissions-Policy` en `next.config.ts`. Lo revisa `seguridad`.
+
+## Funciones del producto
+
+- **Agenda:** día y semana, recordatorios simulados por WhatsApp (`src/lib/domain/reminders.ts`),
+  importación de calendarios `.ics` como tiempo ocupado (`src/lib/calendar/ics.ts`). Plan con
+  Doctoralia: [`docs/integraciones/doctoralia.md`](integraciones/doctoralia.md).
+- **Pacientes:** listado con filtros y ficha con carpeta de documentos. Los archivos se guardan **solo
+  en el navegador** (IndexedDB, `src/features/documents/document-store.ts`) hasta T-014.
+- **Finanzas:** resumen por periodo, pendientes, cierre de caja (`src/lib/domain/cash-close.ts`) y
+  recibos de honorarios (`src/lib/domain/receipts.ts`).
+- **Facturación:** autofactura CFDI 4.0 del paciente (`src/lib/domain/invoicing.ts`); **no se timbra**
+  hasta tener un PAC (T-016).
+- **Reserva en línea:** las reglas (horario, anticipación, choques, máximo 3 reservas pendientes por
+  teléfono) viven en `book_appointment`, en la base de datos.
+
+## Pendiente de decidir
+
+Proveedor de timbrado (PAC), pagos y planes, WhatsApp Business, monitoreo de errores, certificación
+NOM-024 y qué pasa con la bitácora al cerrar una cuenta. Estado de cada una en
+[`docs/equipo/TABLERO.md`](equipo/TABLERO.md).
