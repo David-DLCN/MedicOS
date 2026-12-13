@@ -41,6 +41,10 @@ export default function PrivacyPage() {
           <li>Agendar tu cita y apartar el horario.</li>
           <li>Confirmarla, recordártela y avisarte si hay algún cambio.</li>
           <li>Identificarte en el consultorio el día de tu consulta.</li>
+          <li>
+            Evitar reservas falsas o repetidas: por ejemplo, limitamos cuántas citas en línea se pueden apartar con un
+            mismo celular o correo. Para esto usamos los datos que ya nos diste; no guardamos tu dirección IP.
+          </li>
         </ul>
         <p className="mt-2">No usamos tus datos para publicidad ni los vendemos.</p>
       </section>

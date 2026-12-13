@@ -92,6 +92,8 @@ export interface DataSource {
   getPublicDoctor(slug: string): Promise<PublicDoctor | null>;
   listBusyTimes(slug: string, range: DateRange): Promise<BusyInterval[]>;
   getBooking(token: string): Promise<PublicLinkResult<BookingView>>;
+  /** Signed form stamp for the booking page (ADR 004); null if the doctor is not bookable. */
+  getBookingFormStamp(slug: string): Promise<string | null>;
 }
 
 export interface DirectoryFilters {

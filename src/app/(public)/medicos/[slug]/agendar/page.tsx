@@ -5,12 +5,15 @@ import { notFound, redirect } from "next/navigation";
 import { CalendarClock, MapPin, Video } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { BookingForm } from "@/features/booking/booking-form";
-import { getNow, getPublicDoctor } from "@/lib/data/repository";
+import { getBookingFormStamp, getNow, getPublicDoctor } from "@/lib/data/repository";
 import { toISODate } from "@/lib/domain/dates";
 import { TimeZoneNote } from "@/components/ui/time-zone-note";
 import { capitalize, formatDate, formatMoney, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Confirma tu cita", robots: { index: false } };
+
+/** The form stamp is signed per request: never prerender or cache this page. */
+export const dynamic = "force-dynamic";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -28,6 +31,9 @@ export default async function BookPage({ params, searchParams }: { params: Param
   const timeZone = doctor.clinic.timeZone;
   const starts = new Date(startsAt);
   if (!doctor.published || !type || Number.isNaN(starts.getTime())) redirect(`/medicos/${doctor.slug}`);
+
+  const stamp = await getBookingFormStamp(doctor.slug);
+  if (stamp === null) redirect(`/medicos/${doctor.slug}`);
 
   const name = `${doctor.title} ${doctor.fullName}`;
 
@@ -82,6 +88,7 @@ export default async function BookPage({ params, searchParams }: { params: Param
             typeId={type.id}
             startsAt={starts.toISOString()}
             today={toISODate(getNow(), timeZone)}
+            stamp={stamp}
           />
         </CardContent>
       </Card>

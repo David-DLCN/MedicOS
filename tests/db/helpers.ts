@@ -32,7 +32,7 @@ export type Session = {
   /** Consulta y deja que el error se propague (aborta la transacción). */
   query: PoolClient["query"];
   /** Ejecuta con un savepoint: devuelve el resultado o el error, sin abortar la sesión. */
-  try: (sql: string, params?: unknown[]) => Promise<{ ok: true; res: QueryResult } | { ok: false; code?: string; message: string }>;
+  try: (sql: string, params?: unknown[]) => Promise<{ ok: true; res: QueryResult } | { ok: false; code?: string; message: string; detail?: string }>;
   /** Filas devueltas. */
   rows: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 };
@@ -58,8 +58,8 @@ export async function as<T>(actor: Actor, fn: (s: Session) => Promise<T>, prepar
         return { ok: true, res };
       } catch (e) {
         await client.query(`rollback to savepoint ${sp}`);
-        const err = e as { code?: string; message: string };
-        return { ok: false, code: err.code, message: err.message };
+        const err = e as { code?: string; message: string; detail?: string };
+        return { ok: false, code: err.code, message: err.message, detail: err.detail };
       }
     },
     rows: async <R = Record<string, unknown>>(sql: string, params?: unknown[]) =>
@@ -67,6 +67,13 @@ export async function as<T>(actor: Actor, fn: (s: Session) => Promise<T>, prepar
   };
   try {
     await client.query("begin");
+    // Marcas válidas (emitidas hace 1 min) para los dos médicos de prueba, emitidas como dueño de la base.
+    await client.query(
+      `select set_config('medicos_test.stamps', jsonb_build_object(
+         $1::text, public.booking_form_stamp_for($2::uuid, now() - interval '1 minute'),
+         $3::text, public.booking_form_stamp_for($4::uuid, now() - interval '1 minute'))::text, true)`,
+      [A.slug, A.doctor, B.slug, B.doctor],
+    );
     if (prepare) await prepare(session);
     if (actor.role === "authenticated") {
       await client.query("set local role authenticated");
@@ -165,11 +172,16 @@ export function futureWednesday(month: number): string {
   }
 }
 
-/** Datos válidos de paciente para book_appointment. */
+/**
+ * Datos válidos de paciente para book_appointment. La marca del formulario sale de `as()` (válida, de hace 1 min);
+ * `extra.stamp` la reemplaza (también con `null` o texto basura).
+ */
 export function bookingArgs(slug: string, typeId: string, startsAtIso: string, extra: Partial<Record<string, unknown>> = {}) {
-  const v = { first: "Paciente", last: "Reserva", dob: "1990-04-15", phone: "+526641234567", email: "reserva@ejemplo.test", consent: true, ...extra };
+  const { stamp, ...datos } = extra;
+  const v = { first: "Paciente", last: "Reserva", dob: "1990-04-15", phone: "+526641234567", email: "reserva@ejemplo.test", consent: true, ...datos };
   return {
-    sql: "select public.book_appointment($1, $2, $3::timestamptz, $4, $5, $6::date, $7, $8, $9) as token",
-    params: [slug, typeId, startsAtIso, v.first, v.last, v.dob, v.phone, v.email, v.consent],
+    sql: `select public.book_appointment($1, $2, $3::timestamptz, $4, $5, $6::date, $7, $8, $9,
+            case when $11::boolean then $10::text else current_setting('medicos_test.stamps', true)::jsonb ->> $1 end) as token`,
+    params: [slug, typeId, startsAtIso, v.first, v.last, v.dob, v.phone, v.email, v.consent, stamp ?? null, "stamp" in extra],
   };
 }

@@ -217,18 +217,26 @@ describe.skipIf(!dbAvailable())("Bitácora: reserva y cancelación públicas", (
       conHorizonte,
     ));
 
-  it("la reserva de un paciente existente actualiza su consentimiento y crea la cita", () =>
+  it("la reserva de un paciente existente solo crea la cita: no modifica su ficha ni su consentimiento", () =>
     escenario(
       anon,
       async ({ s, leer }) => {
         await reservar(s, { first: "Paciente", last: "Uno Beta", dob: "1975-03-21", phone: "+526641111111" });
         const lineas = await leer();
-        const upd = lineas.find((l) => l.entity === "patient");
-        expect(upd).toMatchObject({ action: "update", entity_id: B_PATIENT, origin: "public_booking", changed_fields: ["privacy_consent_at"] });
-        expect(lineas.filter((l) => l.entity === "appointment").map((l) => l.action)).toEqual(["create"]);
-        expect(lineas).toHaveLength(2);
+        expect(lineas.map((l) => [l.action, l.entity, l.origin])).toEqual([["create", "appointment", "public_booking"]]);
+        expect(lineas[0].patient_id).toBe(B_PATIENT);
+        expect(lineas.some((l) => l.entity === "patient")).toBe(false);
+        await s.query("reset role");
+        const [p] = await s.rows<{ consentimiento: string }>(
+          "select (privacy_consent_at at time zone 'UTC')::text as consentimiento from public.patients where id = $1",
+          [B_PATIENT],
+        );
+        expect(p.consentimiento).toBe("2020-01-01 00:00:00");
       },
-      conHorizonte,
+      async (s) => {
+        await conHorizonte(s);
+        await s.query("update public.patients set privacy_consent_at = '2020-01-01T00:00:00Z' where id = $1", [B_PATIENT]);
+      },
     ));
 
   it("cancel_booking registra la cita con origen booking_link y los campos cancelled_at y status", () =>
@@ -705,7 +713,7 @@ describe.skipIf(!dbAvailable())("Bitácora: retención de 5 años y purga", () =
 
 describe.skipIf(!dbAvailable())("Bitácora: catálogo y permisos de funciones", () => {
   const publicas = [
-    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean)",
+    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text)",
     "booking_view(uuid)",
     "cancel_booking(uuid)",
     "self_invoice_context(uuid)",
