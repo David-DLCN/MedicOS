@@ -14,7 +14,15 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-001.3 | Fuentes de datos, tipos y server actions con `timeZone` | backend-supabase | — | T-001.1, T-001.2 | P0 | hecha |
 | T-001.4 | Páginas, componentes y cargadores con `timeZone` | frontend | — | T-001.2 | P0 | hecha |
 | T-001.5 | Pruebas de fechas en horario de verano (las de la migración SQL pasan a T-005) | qa | dominio | T-004, T-001.2 a T-001.4 | P0 | hecha |
-| T-002 | Endurecer la reserva pública contra abuso (verificación del teléfono, captcha, límites) | backend-supabase | integraciones, seguridad | T-013 para el envío del código | P0 | pendiente |
+| T-002 | Endurecer la reserva pública contra abuso sin servicios de terceros: límites, validación estricta, marca de tiempo firmada, campo trampa y punto de extensión para captcha y verificación (estos dos en T-028 y T-029). Plan: ADR 004 y `entregas/T-002-arquitecto.md` | backend-supabase | dominio, integraciones, frontend, qa, seguridad | — | P0 | en curso |
+| T-002.1 | Migración `booking_abuse_guards`: secreto y marca del formulario (HMAC con `sha256`), `book_appointment` con `p_form_stamp`, validación estricta y rejilla de horarios, topes por correo y recientes por teléfono, alcances `booking_doctor`/`booking_doctor_day` en `link_rate_limit`, purga a 2 días | backend-supabase | seguridad | — | P0 | pendiente |
+| T-002.2 | `src/lib/domain/booking-input.ts`: `parseBookingInput`, normalización y reglas de nombre, correo y celular, `BOOKING_LIMITS` | dominio | qa | — | P0 | pendiente |
+| T-002.3 | `src/lib/integrations/booking-guards.ts`: `HumanCheck` y `PhoneVerifier` con adaptadores no-op; doc en `docs/integraciones/` | integraciones | — | — | P0 | pendiente |
+| T-002.4 | `getBookingFormStamp` en `DataSource` (Supabase y demo); `bookAppointment` con campo trampa, `parseBookingInput`, guardas y mensajes nuevos | backend-supabase | — | T-002.1 a T-002.3 | P0 | pendiente |
+| T-002.5 | Página `agendar` y `booking-form.tsx`: marca en campo oculto y campo trampa accesible | frontend | — | T-002.4 | P0 | pendiente |
+| T-002.6 | Pruebas de la reserva endurecida (`test:db`, dominio, demo) y ajuste de `bookingArgs` | qa | backend-supabase | T-002.1 (T-002.2 y T-002.4 para las unitarias) | P0 | pendiente |
+| T-002.7 | Revisión de seguridad de T-002 | seguridad | — | T-002.1 a T-002.6 | P0 | pendiente |
+| T-002.8 | Docs con el ADR 004 (después del commit) | arquitecto | — | T-002.7 | P1 | pendiente |
 | T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
 | T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | hecha |
@@ -44,6 +52,8 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-026.5 | Revisión de seguridad de T-026 | seguridad | — | T-026.1 a T-026.4 | P1 | hecha |
 | T-026.6 | Docs con el ADR 003 (después del commit y de T-011) | arquitecto | — | T-026.5, T-011 | P2 | hecha |
 | T-027 | Protección en el borde contra peticiones masivas a la API pública (reglas de la plataforma de hosting y de Supabase, tiempos máximos de consulta) | seguridad | arquitecto | Proveedor y plan (dueño del producto) | P1 | pendiente |
+| T-028 | Captcha de terceros en la reserva pública sobre `HumanCheck` (ADR 004 §6): ADR propio, reserva fuera de `anon` con credencial de servidor, CSP del widget | integraciones | backend-supabase, seguridad, frontend | T-002; cuenta del proveedor y llave de servidor (dueño del producto) | P1 | pendiente |
+| T-029 | Verificación del teléfono por WhatsApp en la reserva sobre `PhoneVerifier` (ADR 004 §6): cita "por verificar" en la base, código con hash, intentos limitados | integraciones | backend-supabase, seguridad, frontend | T-002, T-013 | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
