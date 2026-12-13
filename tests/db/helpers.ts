@@ -1,5 +1,6 @@
 import { Client, Pool, type PoolClient, type QueryResult } from "pg";
 import { inject } from "vitest";
+import { PRIVACY_NOTICE_VERSION } from "../../src/lib/domain/privacy";
 
 export const A = {
   user: "a0000000-0000-4000-8000-0000000000a1",
@@ -174,14 +175,16 @@ export function futureWednesday(month: number): string {
 
 /**
  * Datos válidos de paciente para book_appointment. La marca del formulario sale de `as()` (válida, de hace 1 min);
- * `extra.stamp` la reemplaza (también con `null` o texto basura).
+ * `extra.stamp` la reemplaza (también con `null` o texto basura). El parámetro 11 (versión del aviso) es
+ * `PRIVACY_NOTICE_VERSION` del dominio; `extra.noticeVersion` lo reemplaza (también con `null`).
  */
 export function bookingArgs(slug: string, typeId: string, startsAtIso: string, extra: Partial<Record<string, unknown>> = {}) {
-  const { stamp, ...datos } = extra;
+  const { stamp, noticeVersion, ...datos } = extra;
   const v = { first: "Paciente", last: "Reserva", dob: "1990-04-15", phone: "+526641234567", email: "reserva@ejemplo.test", consent: true, ...datos };
   return {
     sql: `select public.book_appointment($1, $2, $3::timestamptz, $4, $5, $6::date, $7, $8, $9,
-            case when $11::boolean then $10::text else current_setting('medicos_test.stamps', true)::jsonb ->> $1 end) as token`,
-    params: [slug, typeId, startsAtIso, v.first, v.last, v.dob, v.phone, v.email, v.consent, stamp ?? null, "stamp" in extra],
+            case when $11::boolean then $10::text else current_setting('medicos_test.stamps', true)::jsonb ->> $1 end,
+            $12::text) as token`,
+    params: [slug, typeId, startsAtIso, v.first, v.last, v.dob, v.phone, v.email, v.consent, stamp ?? null, "stamp" in extra, "noticeVersion" in extra ? noticeVersion : PRIVACY_NOTICE_VERSION],
   };
 }

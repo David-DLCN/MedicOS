@@ -348,6 +348,31 @@ describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", (
       }
     }));
 
+  it("anon y el médico no pueden ejecutar las funciones internas del consentimiento ni la purga", async () => {
+    const funciones = [
+      "public.privacy_consent_policy()",
+      "public.privacy_notice_accepts('2026-12')",
+      "public.privacy_consent_needs_new(gen_random_uuid(), gen_random_uuid(), true, '2026-12')",
+      "public.privacy_consent_retention()",
+      "public.privacy_consents_reject_change()",
+      "public.privacy_consents_reject_recent_delete()",
+      "public.purge_privacy_consents()",
+    ];
+    for (const entrar of [asAnon, asA]) {
+      await entrar(async (s) => {
+        for (const fn of funciones) expect(await errorOf(s, `select ${fn}`), fn).toMatch(/permission denied/);
+      });
+    }
+  });
+
+  it("anon no lee ni escribe las tablas del consentimiento", () =>
+    asAnon(async (s) => {
+      for (const t of ["privacy_consents", "privacy_notice_versions"]) {
+        expect(await errorOf(s, `select * from public.${t}`), t).toMatch(/permission denied/);
+        expect(await errorOf(s, `delete from public.${t}`), t).toMatch(/permission denied/);
+      }
+    }));
+
   it("el médico autenticado no puede ejecutar la función del trigger de slug", () =>
     asA(async (s) => {
       expect(await errorOf(s, "select public.doctors_default_slug()")).toMatch(/permission denied/);

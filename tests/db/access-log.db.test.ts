@@ -202,7 +202,7 @@ describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
 });
 
 describe.skipIf(!dbAvailable())("Bitácora: reserva y cancelación públicas", () => {
-  it("la reserva de un paciente nuevo registra paciente y cita con origen public_booking y sin usuario", () =>
+  it("la reserva de un paciente nuevo registra paciente, cita y consentimiento con origen public_booking y sin usuario", () =>
     escenario(
       anon,
       async ({ s, leer }) => {
@@ -210,6 +210,7 @@ describe.skipIf(!dbAvailable())("Bitácora: reserva y cancelación públicas", (
         const lineas = await leer();
         expect(lineas.map((l) => [l.action, l.entity, l.origin]).sort()).toEqual([
           ["create", "appointment", "public_booking"],
+          ["create", "consent", "public_booking"],
           ["create", "patient", "public_booking"],
         ]);
         expect(lineas.every((l) => l.actor_user_id === null && l.doctor_id === B.doctor)).toBe(true);
@@ -217,26 +218,26 @@ describe.skipIf(!dbAvailable())("Bitácora: reserva y cancelación públicas", (
       conHorizonte,
     ));
 
-  it("la reserva de un paciente existente solo crea la cita: no modifica su ficha ni su consentimiento", () =>
+  it("la reserva de un paciente existente crea la cita y un consentimiento: no modifica su ficha", () =>
     escenario(
       anon,
       async ({ s, leer }) => {
+        await s.query("reset role");
+        const [antes] = await s.rows<{ ficha: string }>("select to_jsonb(p)::text as ficha from public.patients p where id = $1", [B_PATIENT]);
+        await s.query("set local role anon");
         await reservar(s, { first: "Paciente", last: "Uno Beta", dob: "1975-03-21", phone: "+526641111111" });
         const lineas = await leer();
-        expect(lineas.map((l) => [l.action, l.entity, l.origin])).toEqual([["create", "appointment", "public_booking"]]);
-        expect(lineas[0].patient_id).toBe(B_PATIENT);
+        expect(lineas.map((l) => [l.action, l.entity, l.origin]).sort()).toEqual([
+          ["create", "appointment", "public_booking"],
+          ["create", "consent", "public_booking"],
+        ]);
+        expect(lineas.every((l) => l.patient_id === B_PATIENT)).toBe(true);
         expect(lineas.some((l) => l.entity === "patient")).toBe(false);
         await s.query("reset role");
-        const [p] = await s.rows<{ consentimiento: string }>(
-          "select (privacy_consent_at at time zone 'UTC')::text as consentimiento from public.patients where id = $1",
-          [B_PATIENT],
-        );
-        expect(p.consentimiento).toBe("2020-01-01 00:00:00");
+        const [despues] = await s.rows<{ ficha: string }>("select to_jsonb(p)::text as ficha from public.patients p where id = $1", [B_PATIENT]);
+        expect(despues.ficha).toBe(antes.ficha);
       },
-      async (s) => {
-        await conHorizonte(s);
-        await s.query("update public.patients set privacy_consent_at = '2020-01-01T00:00:00Z' where id = $1", [B_PATIENT]);
-      },
+      conHorizonte,
     ));
 
   it("cancel_booking registra la cita con origen booking_link y los campos cancelled_at y status", () =>
@@ -713,7 +714,7 @@ describe.skipIf(!dbAvailable())("Bitácora: retención de 5 años y purga", () =
 
 describe.skipIf(!dbAvailable())("Bitácora: catálogo y permisos de funciones", () => {
   const publicas = [
-    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text)",
+    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text, text)",
     "booking_view(uuid)",
     "cancel_booking(uuid)",
     "self_invoice_context(uuid)",
