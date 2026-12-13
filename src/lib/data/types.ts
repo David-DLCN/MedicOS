@@ -20,6 +20,7 @@ import type {
 import type { BookingView, BusyInterval, PublicDoctor, PublicDoctorSummary } from "@/lib/domain/booking";
 import type { TimeZone } from "@/lib/domain/time-zones";
 import type { ActivityPage, ActivityQuery, ViewableEntity } from "@/lib/domain/activity";
+import type { PrivacyConsent } from "@/lib/domain/privacy";
 
 export interface DateRange {
   from: Date;
@@ -73,6 +74,8 @@ export interface DataSource {
   getTransaction(id: ID): Promise<Transaction | null>;
   listTransactions(range?: DateRange): Promise<Transaction[]>;
   listDocumentsForPatient(patientId: ID): Promise<PatientDocument[]>;
+  /** Privacy consent events of a patient, newest first (ADR 005). Empty if none or not visible. */
+  listConsentsForPatient(patientId: ID): Promise<PrivacyConsent[]>;
   getInvoiceForTransaction(transactionId: ID): Promise<Invoice | null>;
   listInvoices(): Promise<Invoice[]>;
   listIntegrations(): Promise<Integration[]>;

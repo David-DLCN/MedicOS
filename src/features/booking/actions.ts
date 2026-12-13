@@ -8,6 +8,7 @@ import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
 import { availableDays } from "@/lib/domain/availability";
 import { parseBookingInput } from "@/lib/domain/booking-input";
 import { addDays } from "@/lib/domain/dates";
+import { PRIVACY_NOTICE_VERSION } from "@/lib/domain/privacy";
 import { getBookingGuards } from "@/lib/integrations/booking-guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { BOOKING_ERRORS, BOOKING_GENERIC_ERROR, bookingErrorOutcome } from "./booking-errors";
@@ -84,6 +85,8 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
       p_email: input.email,
       p_privacy_consent: true, // parseBookingInput requires consent "on"
       p_form_stamp: input.stamp,
+      // Version of the notice this app shows (ADR 005 §1); never taken from the form.
+      p_privacy_notice_version: PRIVACY_NOTICE_VERSION,
     });
     if (error) {
       // 5. Expected codes (ADR 004 §5) are not logged; only unknown errors are.
