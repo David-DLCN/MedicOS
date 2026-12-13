@@ -121,3 +121,29 @@ datos de pacientes y registra consentimiento).
 
 **Migraciones que debe correr el dueño del producto:** las mismas de T-002.1 (`20261208000000_link_rate_limit.sql`
 si falta, luego `20261209000000_booking_abuse_guards.sql`), en el mismo despliegue que T-002.4 y T-002.5.
+
+## T-002.7 · Cambios de la revisión de seguridad
+
+La migración aún no se aplicó en ningún entorno, así que se corrigió en el mismo archivo.
+
+- `supabase/migrations/20261209000000_booking_abuse_guards.sql`, `book_appointment`: el paciente existente
+  se busca por teléfono, fecha de nacimiento y `first_name = v_first` (nombre normalizado, exacto, sin
+  `lower`). Si no hay coincidencia se crea la ficha con `privacy_consent_at = now()`; si la hay, la reserva
+  **no modifica** la ficha (se quitó el `else`; la actualización de datos queda para T-029 / T-003).
+  Comentarios de cabecera actualizados. El comentario de rotación del secreto indica generar el valor
+  nuevo dentro de la sentencia, nunca pegarlo como literal.
+- `src/features/booking/booking-errors.ts`: `too_many_bookings` y `too_many_recent_bookings` responden el
+  mismo texto ("No pudimos agendar esta cita en línea. Llama al consultorio para agendar."); se quitó el
+  import de `BOOKING_LIMITS`. `tests/lib/booking-errors.test.ts` ajustado.
+- `src/features/booking/actions.ts`: en errores inesperados de la reserva se registra `error.code` y
+  `error.message` (sin `details` ni `hint`).
+- `src/lib/data/supabase/rate-limit.ts`: comentario del tope de espera al día (ventanas de 10 min de los
+  enlaces; las de la reserva por médico son más largas, se recortan y no se muestran).
+
+**Verificación:** `npx tsc --noEmit`, `npm run lint` y `npm test` (404) en verde.
+`MEDICOS_REQUIRE_DB=1 npm run test:db`: 483 de 484; falla solo, como se esperaba,
+`access-log.db.test.ts` › "la reserva de un paciente existente actualiza su consentimiento y crea la cita"
+(ya no hay `update` en la bitácora). `booking-guards` pasa completo. Ajuste de `tests/db/**` para `qa`.
+
+**Migraciones para el dueño del producto:** sin cambios en el orden (`20261208000000_link_rate_limit.sql` si
+falta, luego `20261209000000_booking_abuse_guards.sql`), en el mismo despliegue que la app.

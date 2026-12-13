@@ -88,7 +88,8 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
     if (error) {
       // 5. Expected codes (ADR 004 §5) are not logged; only unknown errors are.
       const outcome = bookingErrorOutcome(error);
-      if (outcome.log) console.error("[booking] Supabase error:", error.message);
+      // Code and message only (no details/hint): no personal data in the log.
+      if (outcome.log) console.error("[booking] Supabase error:", error.code, error.message);
       return { error: outcome.message, slotTaken: outcome.slotTaken };
     }
     if (typeof data !== "string" || !isUuid(data)) {

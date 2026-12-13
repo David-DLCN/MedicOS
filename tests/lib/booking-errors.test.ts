@@ -6,7 +6,6 @@ import {
   bookingErrorOutcome,
 } from "@/features/booking/booking-errors";
 import { BOOKING_HONEYPOT_FIELD, BOOKING_STAMP_FIELD } from "@/features/booking/form-fields";
-import { BOOKING_LIMITS } from "@/lib/domain/booking-input";
 
 const NEW_CODES = [
   "form_expired",
@@ -36,15 +35,12 @@ describe("bookingErrorOutcome", () => {
     );
     expect(bookingErrorOutcome({ message: "too_fast" }).message).toBe("Revisa tus datos y vuelve a confirmar.");
     expect(bookingErrorOutcome({ message: "invalid_time" }).message).toBe("Ese horario no está disponible. Elige otro.");
-    expect(bookingErrorOutcome({ message: "too_many_recent_bookings" }).message).toBe(
-      "Hiciste varias reservas hoy con este médico. Llama al consultorio para agendar.",
-    );
   });
 
-  it("toma el tope de pendientes de BOOKING_LIMITS", () => {
-    expect(bookingErrorOutcome({ message: "too_many_bookings" }).message).toContain(
-      `Ya tienes ${BOOKING_LIMITS.activePerContact} citas pendientes`,
-    );
+  it("responde lo mismo con los dos topes por contacto", () => {
+    const text = "No pudimos agendar esta cita en línea. Llama al consultorio para agendar.";
+    expect(bookingErrorOutcome({ message: "too_many_bookings" }).message).toBe(text);
+    expect(bookingErrorOutcome({ message: "too_many_recent_bookings" }).message).toBe(text);
   });
 
   it("reconoce rate_limited con o sin detalle y no muestra los segundos", () => {

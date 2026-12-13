@@ -4,10 +4,12 @@
  * Expected codes are not logged on the server; only unknown errors are.
  */
 import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
-import { BOOKING_LIMITS } from "@/lib/domain/booking-input";
 
 /** Generic answer: unknown errors, honeypot filled, failed human check. */
 export const BOOKING_GENERIC_ERROR = "No pudimos agendar tu cita. Intenta de nuevo en un momento.";
+
+/** Per-contact caps (ADR 004 §3). */
+const BOOKING_CONTACT_LIMIT_ERROR = "No pudimos agendar esta cita en línea. Llama al consultorio para agendar.";
 
 export const BOOKING_ERRORS: Readonly<Record<string, string>> = {
   consent_required: "Para agendar necesitas aceptar el aviso de privacidad.",
@@ -26,8 +28,9 @@ export const BOOKING_ERRORS: Readonly<Record<string, string>> = {
   too_fast: "Revisa tus datos y vuelve a confirmar.",
   rate_limited:
     "Este consultorio recibió muchas reservas en poco tiempo. Intenta más tarde o llama al consultorio.",
-  too_many_bookings: `Ya tienes ${BOOKING_LIMITS.activePerContact} citas pendientes con este médico. Cancela alguna o llama al consultorio.`,
-  too_many_recent_bookings: "Hiciste varias reservas hoy con este médico. Llama al consultorio para agendar.",
+  // Same text for both caps: the answer does not reveal which one applied.
+  too_many_bookings: BOOKING_CONTACT_LIMIT_ERROR,
+  too_many_recent_bookings: BOOKING_CONTACT_LIMIT_ERROR,
 };
 
 /** Codes that send the patient back to pick another time. */

@@ -1029,3 +1029,57 @@ describe.skipIf(!dbAvailable())("Catálogo: funciones, tabla e índice de la mig
       expect(i.def).toMatch(/channel = 'marketplace'/);
     }));
 });
+
+describe.skipIf(!dbAvailable())("Reserva pública: unión con un paciente existente (nombre exacto, sin modificar la ficha)", () => {
+  const EXISTENTE = "b0000000-0000-4000-8000-000000000004"; // Paciente / Uno Beta / 1975-03-21 / +526641111111
+  const mismoContacto = { last: "Uno Beta", dob: "1975-03-21", phone: "+526641111111", email: "otro@ejemplo.test" };
+  const HORA2 = `${WINTER}T17:30:00Z`;
+
+  const fichas = async (s: Session) => {
+    await s.query("reset role");
+    const filas = await s.rows<Record<string, unknown>>("select * from public.patients where doctor_id = $1 order by id", [B.doctor]);
+    await s.query("set local role anon");
+    return filas;
+  };
+  const vista = async (s: Session, token: string) =>
+    (await s.rows<{ v: { patientFirstName: string } }>("select public.booking_view($1) as v", [token]))[0].v;
+  const citaDe = async (s: Session, token: string) => {
+    await s.query("reset role");
+    const [c] = await s.rows<{ patient_id: string }>("select patient_id from public.appointments where booking_token = $1", [token]);
+    await s.query("set local role anon");
+    return c.patient_id;
+  };
+
+  it("mismo celular y nacimiento pero nombre con otras mayúsculas: crea un paciente nuevo y la vista devuelve el nombre tal como se envió", () =>
+    visitante(async (s) => {
+      const antes = await fichas(s);
+      const r = await reservar(s, { ...mismoContacto, first: "PACIENTE" });
+      expect(codigo(r)).toBe("ok");
+      const token = (r as Extract<Reserva, { ok: true }>).res.rows[0].token as string;
+      const despues = await fichas(s);
+      expect(despues).toHaveLength(antes.length + 1);
+      expect(await citaDe(s, token)).not.toBe(EXISTENTE);
+      expect((await vista(s, token)).patientFirstName).toBe("PACIENTE");
+      // La ficha existente queda intacta.
+      expect(despues.find((f) => f.id === EXISTENTE)).toEqual(antes.find((f) => f.id === EXISTENTE));
+    }));
+
+  it("mismo nombre exacto: se une al paciente existente y no modifica ninguno de sus campos", () =>
+    visitante(async (s) => {
+      const antes = await fichas(s);
+      const r = await reservar(s, { ...mismoContacto, first: "Paciente", last: "Otro Apellido" });
+      expect(codigo(r)).toBe("ok");
+      const token = (r as Extract<Reserva, { ok: true }>).res.rows[0].token as string;
+      expect(await citaDe(s, token)).toBe(EXISTENTE);
+      expect(await fichas(s)).toEqual(antes);
+    }));
+
+  it("dos reservas con el mismo nombre exacto comparten paciente; con otras mayúsculas, no", () =>
+    visitante(async (s) => {
+      const t1 = ((await reservar(s, { ...mismoContacto, first: "Lucía", last: "Ramírez" }, SLOT)) as Extract<Reserva, { ok: true }>).res.rows[0].token as string;
+      const t2 = ((await reservar(s, { ...mismoContacto, first: "Lucía", last: "Ramírez" }, HORA2)) as Extract<Reserva, { ok: true }>).res.rows[0].token as string;
+      expect(await citaDe(s, t1)).toBe(await citaDe(s, t2));
+      const t3 = ((await reservar(s, { ...mismoContacto, first: "LUCÍA", last: "Ramírez" }, `${WINTER}T18:00:00Z`)) as Extract<Reserva, { ok: true }>).res.rows[0].token as string;
+      expect(await citaDe(s, t3)).not.toBe(await citaDe(s, t1));
+    }));
+});

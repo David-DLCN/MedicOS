@@ -17,15 +17,19 @@
 --      versión de 9 parámetros y se crea la de 10. Exige la marca, valida los
 --      datos con la regla estricta del ADR 004 §2 (la misma que el dominio),
 --      exige que la hora caiga en la rejilla del widget y aplica los topes del
---      ADR 004 §3 antes de insertar. Candado, origen, choques e inserciones
---      quedan como en 20261207000000_access_log.sql.
+--      ADR 004 §3 antes de insertar. Candado, origen, choques y la inserción
+--      de la cita quedan como en 20261207000000_access_log.sql. El paciente
+--      existente se busca por nombre normalizado exacto y la reserva ya no
+--      modifica su ficha.
 --
 -- No guarda IP ni datos personales nuevos: los contadores usan el id del
 -- médico y los topes por contacto consultan citas que ya existen.
 --
 -- Rotar el secreto: actualizar la única fila de booking_guard_secret (como
--- dueño de la base). Las marcas ya emitidas dejan de valer y el paciente
--- recarga la página.
+-- dueño de la base) generando el valor nuevo dentro de la misma sentencia,
+-- con la misma expresión que el insert de abajo; nunca pegarlo como literal
+-- (quedaría en el historial de consultas y en los registros). Las marcas ya
+-- emitidas dejan de valer y el paciente recarga la página.
 --
 -- Despliegue: la app debe subir en el mismo despliegue que esta migración
 -- (cambia la firma de book_appointment).
@@ -291,6 +295,10 @@ drop function public.book_appointment(text, uuid, timestamptz, text, text, date,
 -- Una hora con segundos da invalid_time antes de mirar el horario; una hora
 -- fuera de todo bloque da outside_hours; dentro de un bloque pero fuera de la
 -- rejilla, invalid_time.
+-- Paciente: se reutiliza la ficha solo si coinciden exactamente teléfono, fecha
+-- de nacimiento y nombre normalizado; si no, se crea una nueva con el
+-- consentimiento de esta reserva. Una reserva sin verificar nunca modifica una
+-- ficha existente (la actualización de datos queda para T-029 / T-003).
 create function public.book_appointment(
   p_slug text,
   p_consultation_type_id uuid,
@@ -447,19 +455,19 @@ begin
     raise exception 'rate_limited' using detail = v_wait::text;
   end if;
 
-  -- Mismo paciente si coinciden teléfono, fecha de nacimiento y nombre (una familia puede compartir teléfono).
+  -- Mismo paciente si coinciden teléfono, fecha de nacimiento y nombre normalizado,
+  -- exacto (una familia puede compartir teléfono).
   select id into v_patient from public.patients
   where doctor_id = d.id and phone = p_phone and date_of_birth = p_date_of_birth
-    and lower(first_name) = lower(v_first)
+    and first_name = v_first
   limit 1;
 
   if v_patient is null then
     insert into public.patients (doctor_id, first_name, last_name, date_of_birth, email, phone, privacy_consent_at)
     values (d.id, v_first, v_last, p_date_of_birth, v_email, p_phone, now())
     returning id into v_patient;
-  else
-    update public.patients set privacy_consent_at = now() where id = v_patient;
   end if;
+  -- Sin else: una reserva sin verificar no modifica la ficha de un paciente existente (T-029 / T-003).
 
   insert into public.appointments
     (doctor_id, patient_id, consultation_type_id, starts_at, ends_at, status, modality, channel, booking_token)
