@@ -37,7 +37,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-003.4 | Aviso de privacidad con versión y registro del consentimiento; propuesta de texto de la casilla (borrador para el abogado) | seguridad | — | T-003.2 | P0 | en revisión |
 | T-003.5 | Tarjeta "Privacidad" en la ficha, etiquetas de actividad, casilla y "Actualizar y reintentar" en la reserva | frontend | — | T-003.2 a T-003.4 | P0 | en revisión |
 | T-003.6 | Pruebas del consentimiento (`test:db`, dominio, demo, errores) y ajuste de `bookingArgs` | qa | backend-supabase | T-003.1 (T-003.2 y T-003.3 para las unitarias) | P0 | en revisión |
-| T-003.7 | Revisión de seguridad de T-003 | seguridad | — | T-003.1 a T-003.6 | P0 | pendiente |
+| T-003.7 | Revisión de seguridad de T-003. Aprobada con cambios (ver `entregas/T-003-seguridad.md`, parte 2) | seguridad | — | T-003.1 a T-003.6 | P0 | en revisión |
 | T-003.8 | Docs con el ADR 005 (después del commit) | arquitecto | — | T-003.7 | P1 | pendiente |
 | T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | hecha |
@@ -70,7 +70,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-028 | Captcha de terceros en la reserva pública sobre `HumanCheck` (ADR 004 §6): ADR propio, reserva fuera de `anon` con credencial de servidor, CSP del widget | integraciones | backend-supabase, seguridad, frontend | T-002; cuenta del proveedor y llave de servidor (dueño del producto) | P1 | pendiente |
 | T-029 | Verificación del teléfono por WhatsApp en la reserva sobre `PhoneVerifier` (ADR 004 §6): cita "por verificar" en la base, código con hash, intentos limitados | integraciones | backend-supabase, seguridad, frontend | T-002, T-013 | P1 | pendiente |
 | T-030 | Seguimiento de T-002 (revisión final): `yearsBefore` con 29 de febrero en `booking-input.ts`; comparar también el apellido al reutilizar la ficha del paciente (migración nueva); `invalid_birth_date` de la base al campo; pruebas unitarias de `bookAppointment`; subir Next por el aviso de PostCSS | backend-supabase | dominio, qa | T-002 | P2 | pendiente |
-| T-031 | Consentimiento registrado por el médico en el consultorio (canal `in_clinic`) y revocación desde el panel, sobre la tabla de T-003 (ADR 005 §10) | backend-supabase | frontend, seguridad, qa | T-003; alta manual de pacientes; respuesta del dueño a las preguntas 3 y 5 de T-003 | P1 | pendiente |
+| T-031 | Consentimiento registrado por el médico en el consultorio (canal `in_clinic`) y revocación desde el panel, sobre la tabla de T-003 (ADR 005 §10). Requisito de la revisión de T-003: ADR propio que defina el estado vigente y la purga según el nivel de confianza de cada evento (en consultorio o verificado frente a en línea sin verificar), revisado por seguridad antes de implementar. Bloquea recibir datos reales: el aviso ya promete la revocación | backend-supabase | frontend, seguridad, qa | T-003; alta manual de pacientes; respuesta del dueño a las preguntas 3 y 5 de T-003 | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 

@@ -74,8 +74,9 @@ export default function PrivacyPage() {
         <h2 className="font-semibold">Registro de tu consentimiento</h2>
         <p className="mt-1">
           Cuando aceptas este aviso guardamos un registro con la fecha, la versión del aviso que aceptaste, el canal
-          (por ejemplo, reserva en línea) y la cita que agendaste. No guarda tu dirección IP ni copia tus datos. Se
-          conserva <strong className="font-semibold">{PRIVACY_CONSENT_RETENTION_YEARS} años</strong>.
+          (por ejemplo, reserva en línea) y la cita que agendaste. No guarda tu dirección IP ni copia tus datos. Cada
+          registro se conserva <strong className="font-semibold">{PRIVACY_CONSENT_RETENTION_YEARS} años</strong>; el más
+          reciente se conserva mientras tu médico tenga tu expediente.
         </p>
         <p className="mt-2">
           Puedes revocar tu consentimiento en el consultorio de tu médico. Revocarlo no borra los registros anteriores:
