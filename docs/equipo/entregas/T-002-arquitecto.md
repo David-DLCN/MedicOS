@@ -268,6 +268,13 @@ guarda nada personal nuevo). Hallazgos sensibles solo en el resumen al líder t�
 - `revisor`: un solo commit; que no quede `book_appointment` de 9 parámetros y que toda función pública
   que cree datos exija la marca y tome el contador antes de insertar.
 
+## Cierre (T-002.8)
+
+Tras el commit `7a140ef`: ADR 004 en **aceptada**, con los textos de `booking-errors.ts` (§5), la regla del
+paciente existente de la revisión de seguridad (§8) y los riesgos aceptados; enlazado desde
+`docs/arquitectura.md` (sección "Reserva en línea contra abuso") y `README.md` (seguridad y tabla de
+migraciones). Comparar también el apellido al reutilizar la ficha queda en T-030.
+
 ## Preguntas para el dueño del producto
 
 1. **Umbrales:** 20 reservas en línea por hora y 60 por día por médico; 3 pendientes por celular o correo;

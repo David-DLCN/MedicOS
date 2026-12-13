@@ -1,6 +1,7 @@
 # 004 · Reserva pública contra abuso (sin servicios de terceros)
 
-**Fecha:** 2026-12-13 · **Estado:** propuesta (T-002) · **Afecta a:** backend-supabase, dominio, integraciones,
+**Fecha:** 2026-12-13 · **Estado:** aceptada (T-002, commit `7a140ef`; migración
+`20261209000000_booking_abuse_guards.sql`) · **Afecta a:** backend-supabase, dominio, integraciones,
 frontend, qa, seguridad. Amplía el ADR 003 (alcances nuevos en `link_rate_limit`).
 
 ## Contexto
@@ -112,16 +113,15 @@ Se evalúan **después** de validar y de tomar el candado por médico que ya exi
 | Reservas recientes por teléfono y médico (nuevo) | citas `marketplace` creadas en las últimas 24 h, **cualquier estado** (incluye canceladas) | **5** | `too_many_recent_bookings` |
 
 - Umbrales de contador en `link_rate_limit_take` (un solo lugar, ADR 003 §2); los de consulta, en
-  `book_appointment`. Constantes espejo en `BOOKING_LIMITS` del dominio (para los textos, nunca para decidir).
+  `book_appointment`. Constantes espejo en `BOOKING_LIMITS` del dominio (informativas, nunca para decidir).
 - `link_rate_limit`: el `check` de `scope` se amplía con los dos alcances nuevos. La purga pasa a borrar
   filas de más de **2 días** (la ventana más larga es de 1 día).
 - Índice parcial nuevo en `appointments (doctor_id, created_at) where channel = 'marketplace'` para el
   límite de recientes.
 - Uso legítimo esperado de un médico independiente: pocas reservas en línea por hora. 20/h y 60/día dejan
   margen; si un médico lo necesita, se ajusta en la función.
-- Consecuencia aceptada: alguien podría agotar el cupo de un médico y pausar sus reservas en línea un rato.
-  Es mejor que el daño que acota (horarios reales ocupados con citas falsas); el teléfono del consultorio
-  sigue funcionando.
+- Consecuencia aceptada: alguien podría agotar el cupo de un médico y pausar sus reservas en línea un rato
+  (ver "Riesgos aceptados").
 
 ### 4. Campo trampa (solo en Next)
 
@@ -134,16 +134,22 @@ Se evalúan **después** de validar y de tomar el candado por médico que ya exi
 ### 5. Errores y mensajes
 
 Códigos nuevos de `book_appointment`: `form_expired`, `too_fast`, `invalid_time`, `rate_limited`,
-`too_many_recent_bookings`. La action los traduce (los esperados no se escriben en el log):
+`too_many_recent_bookings`. La action los traduce con `src/features/booking/booking-errors.ts` (fuente de
+los textos; los esperados no se escriben en el log):
 
 | Código | Mensaje | Vuelve a elegir horario |
 |---|---|---|
-| `form_expired` | "Esta página ya expiró. Recárgala para confirmar tu cita." | no |
+| `form_expired` | "Esta página ya expiró. Actualízala para confirmar tu cita." | no |
 | `too_fast` | "Revisa tus datos y vuelve a confirmar." | no |
 | `invalid_time` | "Ese horario no está disponible. Elige otro." | sí |
 | `rate_limited` | "Este consultorio recibió muchas reservas en poco tiempo. Intenta más tarde o llama al consultorio." | no |
-| `too_many_bookings` | "Ya tienes {BOOKING_LIMITS.activePerContact} citas pendientes con este médico. Cancela alguna o llama al consultorio." | no |
-| `too_many_recent_bookings` | "Hiciste varias reservas hoy con este médico. Llama al consultorio para agendar." | no |
+| `too_many_bookings` | "No pudimos agendar esta cita en línea. Llama al consultorio para agendar." | no |
+| `too_many_recent_bookings` | "No pudimos agendar esta cita en línea. Llama al consultorio para agendar." | no |
+
+- Los dos topes por contacto comparten un texto genérico (revisión de seguridad, T-002.7): la respuesta no
+  dice cuál se aplicó ni habla de citas que ya existen. `rate_limited` no muestra los segundos de espera.
+- Errores inesperados, campo trampa con valor o captcha fallido: "No pudimos agendar tu cita. Intenta de
+  nuevo en un momento." (`BOOKING_GENERIC_ERROR`).
 
 ### 6. Punto de extensión: captcha y verificación del teléfono
 
@@ -196,6 +202,25 @@ export function getBookingGuards(): { humanCheck: HumanCheck; phoneVerifier: Pho
   `execute` para `anon`, `authenticated` ni `service_role`.
 - La migración y el código van en el **mismo despliegue y el mismo commit**: entre que se aplica la
   migración y sube la app, las reservas fallan con el error genérico.
+
+### 8. Paciente existente (revisión de seguridad, T-002.7)
+
+- La reserva reutiliza la ficha de un paciente del médico **solo** si coinciden exactamente el teléfono, la
+  fecha de nacimiento y el nombre ya normalizado (una familia puede compartir teléfono). Si no, crea una
+  ficha nueva con el consentimiento de esa reserva. Comparar también el apellido queda en T-030.
+- Una reserva sin verificar **no modifica** la ficha ni el consentimiento registrado de un paciente que ya
+  existe: la cita se le une y nada más. Actualizar datos o registrar un consentimiento nuevo desde la
+  reserva se resuelve con T-029 (teléfono verificado) y T-003 (registro de consentimiento).
+
+## Riesgos aceptados
+
+- **Cupo por médico agotable:** alguien puede agotar a propósito el cupo de reservas en línea de un médico
+  y pausarlas un rato, o agotar los topes de un contacto y bloquear sus reservas en línea con ese médico. Se
+  acepta frente al daño que acotan (agenda llena de citas falsas); el teléfono del consultorio sigue
+  funcionando. Se mitiga con protección en el borde (T-027), captcha (T-028) y verificación del teléfono
+  (T-029).
+- **Marca del formulario:** solo frena bots simples y envíos en ráfaga; no detiene a un atacante dedicado.
+- **Sin verificación del teléfono** hasta T-029: la reserva acepta datos de terceros.
 
 ## Consecuencias
 

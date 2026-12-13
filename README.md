@@ -62,6 +62,9 @@ tests/               Unitarias (tests/domain, tests/calendar, tests/lib) y de ba
   `Permissions-Policy`…) y `src/middleware.ts` (CSP con un nonce por petición). Por el nonce, el layout
   raíz llama a `connection()` y **todas las páginas son dinámicas**. Para permitir un servicio externo
   nuevo, la política se amplía en `src/middleware.ts` (pídelo a `seguridad`).
+- **Reserva en línea contra abuso** ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)):
+  marca del formulario firmada por la base, validación estricta y topes por médico y por contacto dentro
+  de `book_appointment`, más un campo trampa en la action; sin IP ni cuentas de terceros.
 
 Más detalle en [`docs/arquitectura.md`](docs/arquitectura.md).
 
@@ -78,13 +81,15 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261206000000_restrict_doctor_clinic_updates` | Permisos por columna en `doctors` y `clinics`; sin altas ni borrados directos |
 | `20261207000000_access_log` | Bitácora de acceso de solo agregar, triggers, `record_view` y purga a 5 años |
 | `20261208000000_link_rate_limit` | Límite por enlace en `booking_view`, `self_invoice_context` y `cancel_booking` ([ADR 003](docs/equipo/decisiones/003-limites-de-frecuencia.md)); ventana de duplicados de los enlaces en la bitácora a 60 min |
+| `20261209000000_booking_abuse_guards` | Reserva en línea contra abuso ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)): marca del formulario, validación estricta, rejilla de horarios y topes por médico y por contacto; `book_appointment` pasa a 10 parámetros |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.
 - **Cómo aplicarlas:** en Supabase › SQL Editor, cada archivo en orden. `access_log` debe aplicarse
   **antes o junto con** el despliegue que la usa: sin ella, fichas, citas y recibos fallan a propósito.
   `link_rate_limit` va **después** de `access_log` y en el **mismo despliegue** que el código de T-026
-  (cambia lo que devuelven las funciones de los enlaces públicos).
+  (cambia lo que devuelven las funciones de los enlaces públicos). `booking_abuse_guards` va en el
+  **mismo despliegue** que el código de T-002 (cambia la firma de `book_appointment`).
 - **`pg_cron`:** actívalo en Database › Extensions y programa la purga con el comando de la
   [nota de T-009](docs/equipo/entregas/T-009-backend-supabase.md). No hay prisa: nada vence antes de
   2031.

@@ -14,7 +14,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-001.3 | Fuentes de datos, tipos y server actions con `timeZone` | backend-supabase | — | T-001.1, T-001.2 | P0 | hecha |
 | T-001.4 | Páginas, componentes y cargadores con `timeZone` | frontend | — | T-001.2 | P0 | hecha |
 | T-001.5 | Pruebas de fechas en horario de verano (las de la migración SQL pasan a T-005) | qa | dominio | T-004, T-001.2 a T-001.4 | P0 | hecha |
-| T-002 | Endurecer la reserva pública contra abuso sin servicios de terceros: límites, validación estricta, marca de tiempo firmada, campo trampa y punto de extensión para captcha y verificación (estos dos en T-028 y T-029). Plan: ADR 004 y `entregas/T-002-arquitecto.md` | backend-supabase | dominio, integraciones, frontend, qa, seguridad | — | P0 | en curso |
+| T-002 | Endurecer la reserva pública contra abuso sin servicios de terceros: límites, validación estricta, marca de tiempo firmada, campo trampa y punto de extensión para captcha y verificación (estos dos en T-028 y T-029). Plan: ADR 004 y `entregas/T-002-arquitecto.md` | backend-supabase | dominio, integraciones, frontend, qa, seguridad | — | P0 | hecha |
 | T-002.1 | Migración `booking_abuse_guards`: secreto y marca del formulario (HMAC con `sha256`), `book_appointment` con `p_form_stamp`, validación estricta y rejilla de horarios, topes por correo y recientes por teléfono, alcances `booking_doctor`/`booking_doctor_day` en `link_rate_limit`, purga a 2 días | backend-supabase | seguridad | — | P0 | hecha |
 | T-002.2 | `src/lib/domain/booking-input.ts`: `parseBookingInput`, normalización y reglas de nombre, correo y celular, `BOOKING_LIMITS` | dominio | qa | — | P0 | hecha |
 | T-002.3 | `src/lib/integrations/booking-guards.ts`: `HumanCheck` y `PhoneVerifier` con adaptadores no-op; doc en `docs/integraciones/` | integraciones | — | — | P0 | hecha |
@@ -22,7 +22,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-002.5 | Página `agendar` y `booking-form.tsx`: marca en campo oculto y campo trampa accesible | frontend | — | T-002.4 | P0 | hecha |
 | T-002.6 | Pruebas de la reserva endurecida (`test:db`, dominio, demo) y ajuste de `bookingArgs` | qa | backend-supabase | T-002.1 (T-002.2 y T-002.4 para las unitarias) | P0 | hecha |
 | T-002.7 | Revisión de seguridad de T-002 | seguridad | — | T-002.1 a T-002.6 | P0 | hecha |
-| T-002.8 | Docs con el ADR 004 (después del commit) | arquitecto | — | T-002.7 | P1 | pendiente |
+| T-002.8 | Docs con el ADR 004 (después del commit) | arquitecto | — | T-002.7 | P1 | hecha |
 | T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
 | T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | hecha |

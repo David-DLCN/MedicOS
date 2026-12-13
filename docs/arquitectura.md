@@ -36,14 +36,36 @@ página / cargador (src/features/*/get-*-data.ts)
 
 - Escrituras: server actions en `src/features/**/actions.ts` (solo en vivo).
 - Visitantes sin cuenta: nunca leen tablas; llaman funciones SQL `security definer` que devuelven lo
-  mínimo (`public_doctors`, `public_doctor`, `public_busy`, `book_appointment`, `booking_view`,
-  `cancel_booking`, `self_invoice_context`).
+  mínimo (`public_doctors`, `public_doctor`, `public_busy`, `booking_form_stamp`, `book_appointment`,
+  `booking_view`, `cancel_booking`, `self_invoice_context`).
 - Límite por enlace ([ADR 003](equipo/decisiones/003-limites-de-frecuencia.md)): `booking_view`,
   `cancel_booking` y `self_invoice_context` cuentan las peticiones por cita o cobro (sin IP) y, al
   pasarse, responden `rate_limited`. La capa de datos lo entrega como `PublicLinkResult`; la página
   muestra "enlace pausado" y el `.ics` responde 429. En demo nunca limita.
 - Demo: "hoy" fijo (`DEMO_NOW` en `src/lib/config.ts`) y zona `UTC` (`DEMO_TIME_ZONE`). Los pagos se
   derivan de las citas, así que cada ingreso corresponde a una consulta concreta.
+
+## Reserva en línea contra abuso
+
+[ADR 004](equipo/decisiones/004-reserva-publica-contra-abuso.md). `book_appointment` se puede llamar
+directo a la API, así que los controles que importan viven **dentro** de la función; la server action
+(`src/features/booking/actions.ts`) solo filtra antes y da mensajes claros.
+
+- **Marca del formulario:** `booking_form_stamp` firma en la base (secreto que generó la migración, fuera
+  del repositorio) la hora en que se abrió la página; la reserva exige entre 3 s y 12 h. Solo frena bots
+  simples.
+- **Validación estricta:** la misma regla en `src/lib/domain/booking-input.ts` y en SQL (nombres, celular,
+  correo, nacimiento en la zona del consultorio, hora sobre la rejilla del widget).
+- **Límites:** por médico (contador en `link_rate_limit`, alcances `booking_doctor` y
+  `booking_doctor_day`) y por contacto dentro del médico (consultas sobre citas existentes). Sin IP ni
+  datos personales nuevos.
+- **Paciente existente:** se reutiliza solo con coincidencia exacta; la reserva no modifica su ficha ni su
+  consentimiento.
+- **Campo trampa:** solo en la action, responde el error genérico sin llamar a la base.
+- **Textos:** `src/features/booking/booking-errors.ts`; los topes por contacto comparten un mensaje
+  genérico.
+- **Punto de extensión:** `src/lib/integrations/booking-guards.ts` (captcha y verificación del teléfono,
+  hoy no-op; T-028 y T-029).
 
 ## Zona horaria
 
@@ -101,8 +123,9 @@ precarga de enlaces ejecute páginas de detalle: en ese caso, `prefetch={false}`
   recibos de honorarios (`src/lib/domain/receipts.ts`).
 - **Facturación:** autofactura CFDI 4.0 del paciente (`src/lib/domain/invoicing.ts`); **no se timbra**
   hasta tener un PAC (T-016).
-- **Reserva en línea:** las reglas (horario, anticipación, choques, máximo 3 reservas pendientes por
-  teléfono) viven en `book_appointment`, en la base de datos.
+- **Reserva en línea:** las reglas (horario y rejilla, anticipación, choques, validación, marca del
+  formulario y topes por médico y por contacto) viven en `book_appointment`, en la base de datos (ver
+  "Reserva en línea contra abuso").
 
 ## Pendiente de decidir
 
