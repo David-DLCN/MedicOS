@@ -34,7 +34,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-003.1 | Migración `privacy_consents`: tablas `privacy_notice_versions` y `privacy_consents` (append-only, RLS), `privacy_consent_policy()` = `per_booking`, `book_appointment` con `p_privacy_notice_version` (11 parámetros), entidad `consent` en la bitácora, backfill `legacy` y borrado de `patients.privacy_consent_at`, retención y purga | backend-supabase | seguridad | — | P0 | en curso |
 | T-003.2 | `src/lib/domain/privacy.ts` (`PRIVACY_NOTICE_VERSION`, tipos, `currentConsent`, `noticeVersionLabel`); `consent` en `ActivityEntity` y `ViewableEntity` explícito | dominio | qa | — | P0 | en revisión |
 | T-003.3 | `listConsentsForPatient` en `DataSource` (Supabase y demo), versión en la reserva, error `notice_version_invalid`, consentimientos en la bitácora de la demo | backend-supabase | — | T-003.1, T-003.2 | P0 | pendiente |
-| T-003.4 | Aviso de privacidad con versión y registro del consentimiento; propuesta de texto de la casilla (borrador para el abogado) | seguridad | — | T-003.2 | P0 | pendiente |
+| T-003.4 | Aviso de privacidad con versión y registro del consentimiento; propuesta de texto de la casilla (borrador para el abogado) | seguridad | — | T-003.2 | P0 | en revisión |
 | T-003.5 | Tarjeta "Privacidad" en la ficha, etiquetas de actividad, casilla y "Actualizar y reintentar" en la reserva | frontend | — | T-003.2 a T-003.4 | P0 | pendiente |
 | T-003.6 | Pruebas del consentimiento (`test:db`, dominio, demo, errores) y ajuste de `bookingArgs` | qa | backend-supabase | T-003.1 (T-003.2 y T-003.3 para las unitarias) | P0 | pendiente |
 | T-003.7 | Revisión de seguridad de T-003 | seguridad | — | T-003.1 a T-003.6 | P0 | pendiente |

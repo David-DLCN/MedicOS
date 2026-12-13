@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Aviso de privacidad" };
  * BORRADOR: debe revisarlo un abogado antes de recibir datos reales, y cada
  * médico debe confirmar sus datos de contacto como responsable. La versión
  * sale de PRIVACY_NOTICE_VERSION (ADR 005 §1): si cambia el texto, cambia la
- * versión (nueva fila en privacy_notice_versions y constante nueva).
+ * versión (fila nueva en privacy_notice_versions y constante nueva).
  */
 export default function PrivacyPage() {
   return (
@@ -66,21 +66,20 @@ export default function PrivacyPage() {
         <h2 className="font-semibold">Datos de salud</h2>
         <p className="mt-1">
           En tu consulta, el médico registra en tu expediente datos sobre tu salud (motivo de consulta, diagnóstico,
-          tratamiento). Son datos sensibles: solo los trata con tu consentimiento expreso y para atenderte. No se
-          usan para ningún otro fin.
+          tratamiento). Son datos sensibles: los trata para atenderte y solo con tu consentimiento expreso.
         </p>
       </section>
 
       <section>
         <h2 className="font-semibold">Registro de tu consentimiento</h2>
         <p className="mt-1">
-          Cada vez que aceptas este aviso guardamos un registro con la fecha, la versión del aviso que aceptaste, el
-          canal (por ejemplo, reserva en línea) y la cita con la que llegó. No guarda tu dirección IP ni copia tus
-          datos. Se conserva <strong className="font-semibold">{PRIVACY_CONSENT_RETENTION_YEARS} años</strong>.
+          Cuando aceptas este aviso guardamos un registro con la fecha, la versión del aviso que aceptaste, el canal
+          (por ejemplo, reserva en línea) y la cita que agendaste. No guarda tu dirección IP ni copia tus datos. Se
+          conserva <strong className="font-semibold">{PRIVACY_CONSENT_RETENTION_YEARS} años</strong>.
         </p>
         <p className="mt-2">
-          Puedes revocar tu consentimiento en cualquier momento en el consultorio de tu médico. La revocación queda
-          registrada y no borra los registros anteriores, que sirven como prueba de lo que aceptaste.
+          Puedes revocar tu consentimiento en el consultorio de tu médico. Revocarlo no borra los registros anteriores:
+          se conservan como prueba de lo que aceptaste.
         </p>
       </section>
 
@@ -106,8 +105,8 @@ export default function PrivacyPage() {
       <section>
         <h2 className="font-semibold">Cambios a este aviso</h2>
         <p className="mt-1">
-          Si este aviso cambia, publicaremos la nueva versión en esta misma página con un número de versión nuevo, y
-          te pediremos aceptarla en tu siguiente reserva.
+          Si este aviso cambia, publicaremos la nueva versión en esta misma página con otro número de versión, y te
+          pediremos aceptarla en tu siguiente reserva.
         </p>
       </section>
     </article>
