@@ -296,21 +296,21 @@ describe.skipIf(!dbAvailable())("Límite de frecuencia: errores y purga", () => 
       expect(await errorOf(s, "insert into public.link_rate_limit values ('booking_link', $1, now(), 0)", [id])).toMatch(/check/);
     }));
 
-  it("purge_link_rate_limit borra solo filas de más de un día", () =>
+  it("purge_link_rate_limit borra solo filas de más de dos días", () =>
     asOwner(async (s) => {
       const ids = [1, 2, 3, 4].map((n) => `b0000000-0000-4000-8000-000000000e2${n}`);
       await s.query(
         `insert into public.link_rate_limit (scope, entity_id, window_started_at, hits) values
-           ('booking_link', $1, now() - interval '25 hours', 3),
+           ('booking_link', $1, now() - interval '47 hours', 3),
            ('invoice_link', $2, now() - interval '3 days', 3),
            ('booking_link', $3, now() - interval '23 hours', 3),
            ('invoice_link', $4, now(), 3)`,
         ids,
       );
       const [{ n }] = await s.rows<{ n: number }>("select public.purge_link_rate_limit(1000000) as n");
-      expect(n).toBeGreaterThanOrEqual(2);
+      expect(n).toBeGreaterThanOrEqual(1);
       const quedan = await s.rows<{ entity_id: string }>("select entity_id from public.link_rate_limit where entity_id = any($1) order by entity_id", [ids]);
-      expect(quedan.map((f) => f.entity_id)).toEqual([ids[2], ids[3]]);
+      expect(quedan.map((f) => f.entity_id)).toEqual([ids[0], ids[2], ids[3]]);
     }));
 
   it("purge_link_rate_limit respeta el tamaño del lote", () =>
@@ -318,7 +318,7 @@ describe.skipIf(!dbAvailable())("Límite de frecuencia: errores y purga", () => 
       await s.query("delete from public.link_rate_limit");
       await s.query(
         `insert into public.link_rate_limit (scope, entity_id, window_started_at, hits)
-         select 'booking_link', gen_random_uuid(), now() - interval '2 days', 1 from generate_series(1, 5)`,
+         select 'booking_link', gen_random_uuid(), now() - interval '3 days', 1 from generate_series(1, 5)`,
       );
       const [{ n }] = await s.rows<{ n: number }>("select public.purge_link_rate_limit(3) as n");
       expect(n).toBe(3);

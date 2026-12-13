@@ -705,7 +705,7 @@ describe.skipIf(!dbAvailable())("Bitácora: retención de 5 años y purga", () =
 
 describe.skipIf(!dbAvailable())("Bitácora: catálogo y permisos de funciones", () => {
   const publicas = [
-    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean)",
+    "book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text)",
     "booking_view(uuid)",
     "cancel_booking(uuid)",
     "self_invoice_context(uuid)",
