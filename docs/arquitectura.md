@@ -14,7 +14,7 @@ alternativas están en [`docs/equipo/decisiones/`](equipo/decisiones).
 | `/` y `/medicos` | `(public)` | Directorio de médicos publicados |
 | `/medicos/[slug]`, `/medicos/[slug]/agendar` | `(public)` | Página del médico y reserva |
 | `/cita/[token]`, `/cita/[token]/calendario` | `(public)` | Enlace privado de la cita y su archivo `.ics` |
-| `/privacidad` | `(public)` | Aviso de privacidad (borrador) |
+| `/privacidad` | `(public)` | Aviso de privacidad (borrador, con su versión; ADR 005) |
 | `/facturar/[token]` | — | Autofactura CFDI del paciente |
 | `/receipts/[transactionId]` | — | Recibo de honorarios imprimible (registra lectura) |
 | `/login`, `/onboarding`, `/restablecer`, `/auth/callback` | — | Cuentas (solo en vivo; en demo, las tres primeras redirigen al panel) |
@@ -59,13 +59,41 @@ directo a la API, así que los controles que importan viven **dentro** de la fun
 - **Límites:** por médico (contador en `link_rate_limit`, alcances `booking_doctor` y
   `booking_doctor_day`) y por contacto dentro del médico (consultas sobre citas existentes). Sin IP ni
   datos personales nuevos.
-- **Paciente existente:** se reutiliza solo con coincidencia exacta; la reserva no modifica su ficha ni su
-  consentimiento.
+- **Paciente existente:** se reutiliza solo con coincidencia exacta; la reserva no modifica su ficha. El
+  consentimiento se registra aparte, como evento (ver "Consentimiento de datos de salud").
 - **Campo trampa:** solo en la action, responde el error genérico sin llamar a la base.
 - **Textos:** `src/features/booking/booking-errors.ts`; los topes por contacto comparten un mensaje
   genérico.
 - **Punto de extensión:** `src/lib/integrations/booking-guards.ts` (captcha y verificación del teléfono,
   hoy no-op; T-028 y T-029).
+
+## Consentimiento de datos de salud
+
+[ADR 005](equipo/decisiones/005-consentimiento-de-datos-de-salud.md). Cada consentimiento es un **evento**
+en `privacy_consents` (de solo agregar); `patients` ya no guarda el consentimiento.
+
+- **Evento:** paciente, cita con la que llegó, `granted`/`revoked`, fecha, versión del aviso, canal
+  (`online_booking`; `in_clinic` en T-031) y verificación (`unverified`; `verified` en T-029). Solo ids,
+  fechas y catálogos: sin nombres, texto libre, IP ni navegador.
+- **Versión del aviso:** constante `PRIVACY_NOTICE_VERSION` en `src/lib/domain/privacy.ts`; la manda la
+  action (nunca el formulario) y `book_appointment` la valida contra `privacy_notice_versions`. Si no se
+  acepta, responde `notice_version_invalid` y el formulario ofrece "Actualizar y reintentar". Publicar un
+  aviso nuevo: migración que agrega la versión → despliegue con la constante nueva → migración que retira
+  la anterior (ADR 005 §1).
+- **Política:** vive solo en `privacy_consent_policy()`. Hoy `per_booking` (cada reserva registra un
+  evento), **provisional** hasta que responda el dueño; cambiarla es una migración de una línea. La casilla
+  del formulario se exige siempre, sea cual sea la política.
+- **Estado vigente:** el evento más reciente (`currentConsent` en el dominio, `privacy_consent_needs_new`
+  en SQL). Todavía no pondera canal ni verificación: lo resuelve T-031.
+- **Ficha:** tarjeta **Privacidad** en `/patients/[id]` (`listConsentsForPatient` en `DataSource`) con el
+  estado vigente e historial; no registra otra lectura. En demo, eventos ficticios deterministas
+  (`mock/consents.ts`).
+- **Bitácora:** entidad `consent` (altas y borrados; no tiene lecturas propias).
+- **Conservación:** 5 años por evento (`privacy_consent_retention()`); nadie edita ni borra filas recientes.
+  La purga (`purge_privacy_consents`, `pg_cron`) conserva siempre el evento vigente de un paciente que
+  existe. Lo primero vence en 2031.
+- **Pendiente:** revocación y consentimiento en consultorio (T-031) antes de recibir datos reales: el aviso
+  ya promete la revocación.
 
 ## Zona horaria
 
@@ -124,8 +152,9 @@ precarga de enlaces ejecute páginas de detalle: en ese caso, `prefetch={false}`
 - **Facturación:** autofactura CFDI 4.0 del paciente (`src/lib/domain/invoicing.ts`); **no se timbra**
   hasta tener un PAC (T-016).
 - **Reserva en línea:** las reglas (horario y rejilla, anticipación, choques, validación, marca del
-  formulario y topes por médico y por contacto) viven en `book_appointment`, en la base de datos (ver
-  "Reserva en línea contra abuso").
+  formulario, topes por médico y por contacto, versión del aviso y registro del consentimiento) viven en
+  `book_appointment`, en la base de datos (ver "Reserva en línea contra abuso" y "Consentimiento de datos
+  de salud").
 
 ## Pendiente de decidir
 

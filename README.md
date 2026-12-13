@@ -65,6 +65,10 @@ tests/               Unitarias (tests/domain, tests/calendar, tests/lib) y de ba
 - **Reserva en línea contra abuso** ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)):
   marca del formulario firmada por la base, validación estricta y topes por médico y por contacto dentro
   de `book_appointment`, más un campo trampa en la action; sin IP ni cuentas de terceros.
+- **Consentimiento de datos de salud** ([ADR 005](docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md)):
+  cada consentimiento es un evento de solo agregar en `privacy_consents` (fecha, versión del aviso, canal,
+  verificación y cita), visible en la ficha del paciente. La política vive en `privacy_consent_policy()`:
+  hoy `per_booking`, **provisional** hasta que decida el dueño del producto.
 
 Más detalle en [`docs/arquitectura.md`](docs/arquitectura.md).
 
@@ -82,6 +86,7 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261207000000_access_log` | Bitácora de acceso de solo agregar, triggers, `record_view` y purga a 5 años |
 | `20261208000000_link_rate_limit` | Límite por enlace en `booking_view`, `self_invoice_context` y `cancel_booking` ([ADR 003](docs/equipo/decisiones/003-limites-de-frecuencia.md)); ventana de duplicados de los enlaces en la bitácora a 60 min |
 | `20261209000000_booking_abuse_guards` | Reserva en línea contra abuso ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)): marca del formulario, validación estricta, rejilla de horarios y topes por médico y por contacto; `book_appointment` pasa a 10 parámetros |
+| `20261210000000_privacy_consents` | Consentimiento como eventos ([ADR 005](docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md)): `privacy_notice_versions`, `privacy_consents` de solo agregar con RLS, política `per_booking` (provisional), entidad `consent` en la bitácora, eventos `legacy` desde `patients.privacy_consent_at` (columna borrada), purga a 5 años; `book_appointment` pasa a 11 parámetros |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.
@@ -89,10 +94,12 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
   **antes o junto con** el despliegue que la usa: sin ella, fichas, citas y recibos fallan a propósito.
   `link_rate_limit` va **después** de `access_log` y en el **mismo despliegue** que el código de T-026
   (cambia lo que devuelven las funciones de los enlaces públicos). `booking_abuse_guards` va en el
-  **mismo despliegue** que el código de T-002 (cambia la firma de `book_appointment`).
-- **`pg_cron`:** actívalo en Database › Extensions y programa la purga con el comando de la
-  [nota de T-009](docs/equipo/entregas/T-009-backend-supabase.md). No hay prisa: nada vence antes de
-  2031.
+  **mismo despliegue** que el código de T-002 (cambia la firma de `book_appointment`). Igual
+  `privacy_consents` con el código de T-003 (11 parámetros y versión del aviso).
+- **`pg_cron`:** actívalo en Database › Extensions y programa las purgas con los comandos de las notas de
+  [T-009](docs/equipo/entregas/T-009-backend-supabase.md) (bitácora) y
+  [T-003](docs/equipo/entregas/T-003-backend-supabase.md) (consentimientos). No hay prisa: nada vence
+  antes de 2031.
 
 Primer uso en vivo: crear el proyecto en [supabase.com](https://supabase.com), aplicar las
 migraciones, configurar en Authentication › URL Configuration la *Site URL* y las *Redirect URLs*

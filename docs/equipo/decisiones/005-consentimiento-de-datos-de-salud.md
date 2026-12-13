@@ -1,7 +1,9 @@
 # 005 · Registro del consentimiento para datos de salud
 
-**Fecha:** 2026-12-13 · **Estado:** propuesta (T-003) · **Afecta a:** backend-supabase, dominio, frontend, qa,
-seguridad. Amplía el ADR 002 (entidad nueva en la bitácora) y el ADR 004 (firma de `book_appointment`).
+**Fecha:** 2026-12-13 · **Estado:** aceptada (T-003, commit `95f434d`; migración
+`20261210000000_privacy_consents.sql`). **Política vigente: `per_booking`, provisional** hasta que responda
+el dueño del producto (§3) · **Afecta a:** backend-supabase, dominio, frontend, qa, seguridad. Amplía el
+ADR 002 (entidad nueva en la bitácora) y el ADR 004 (firma de `book_appointment`).
 
 ## Contexto
 
@@ -238,6 +240,13 @@ nuevo, no debe aparecer como "consentimiento registrado hoy"):
 - Con `per_booking`, una reserva falsa sobre un paciente existente agrega un evento a su historial. No
   cambia su ficha y los topes del ADR 004 acotan el volumen.
 - De antes de T-003 solo se conoce la **última** fecha de consentimiento de cada paciente, sin versión.
+- **Nivel de confianza (revisión de seguridad, `entregas/T-003-seguridad.md` parte 2):** hoy el estado
+  vigente (`currentConsent`, `privacy_consent_needs_new`) y la purga (§8) toman el evento más reciente sin
+  mirar su canal ni su verificación. Basta mientras todo es `online_booking` sin verificar; en cuanto
+  existan eventos `in_clinic` o `verified` (T-031, T-029), el estado vigente y la purga deberán **ponderar
+  la confianza de cada evento**. Lo define el ADR de T-031 y lo revisa `seguridad` antes de implementar.
+- **Revocación prometida:** el aviso dice que el consentimiento se puede revocar en el consultorio, pero el
+  panel no puede registrarlo hasta T-031. **Bloquea recibir datos reales** hasta entonces.
 
 ## Consecuencias
 
@@ -248,4 +257,10 @@ nuevo, no debe aparecer como "consentimiento registrado hoy"):
 - `book_appointment` cambia de firma otra vez: migración y app en el **mismo despliegue y commit**.
 - Toda vía nueva que registre consentimientos (consultorio, WhatsApp) escribe en `privacy_consents` con su
   canal; ninguna vuelve a guardar el consentimiento en `patients`.
+- La política `per_booking` es **provisional**: cuando el dueño responda (preguntas 1 y 2), cambiarla es una
+  migración con `create or replace` de `privacy_consent_policy()`, sin tocar el esquema ni la app.
+- T-031 hereda dos requisitos: un ADR propio sobre estado vigente y purga según la confianza de cada evento
+  (revisado por `seguridad`), y la revocación en el panel antes de recibir datos reales.
+- La purga solo queda programada si `pg_cron` está activo al aplicar la migración; si no, se programa a mano
+  (comando en `entregas/T-003-backend-supabase.md`). Lo primero vence en 2031.
 - Este documento no es asesoría legal.

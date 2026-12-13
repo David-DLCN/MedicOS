@@ -1,6 +1,6 @@
 # T-003 · Registro de consentimiento para datos de salud · arquitecto
 
-**Estado:** hecha (plan). T-003 queda `en curso`.
+**Estado:** hecha (plan). T-003 quedó `en curso` hasta el commit; ver T-003.8 al final.
 **Archivos cambiados:** `docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md` (propuesta),
 `docs/equipo/TABLERO.md`, esta nota.
 **Qué hice:** revisé `book_appointment` vigente (`20261209000000_booking_abuse_guards.sql`), su historia
@@ -283,3 +283,32 @@ migraciones del `README.md`.
 5. **Menores y representantes:** ¿quién consiente cuando la cita es para un menor u otra persona, y debe
    quedar registrado?
 6. **Texto de cada versión del aviso:** ¿basta la historia de git o se archiva cada versión aparte?
+
+## T-003.8 · Docs con el ADR 005
+
+**Estado:** hecha. Sin commit (lo hace el líder técnico).
+**Archivos cambiados:** `docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md`,
+`docs/arquitectura.md`, `README.md`, `docs/equipo/TABLERO.md`, esta nota.
+**Leí:** ADR 005, ADR 004 (formato de "aceptada"), `entregas/T-003-seguridad.md` (partes 1 y 2),
+`entregas/T-003-backend-supabase.md` (`pg_cron`), `docs/arquitectura.md`, `README.md`, el tablero.
+**Cómo lo verifiqué:** lectura y búsquedas; solo documentación, no cambié código.
+
+- **ADR 005:** estado `aceptada` (T-003, commit `95f434d`, migración `20261210000000_privacy_consents.sql`),
+  con la política vigente `per_booking` marcada **provisional** hasta la respuesta del dueño. En riesgos:
+  el estado vigente y la purga toman el último evento sin ponderar su confianza (lo resuelve el ADR de
+  T-031, revisado por seguridad) y la revocación prometida en el aviso bloquea datos reales hasta T-031.
+  En consecuencias: cómo cambiar la política, lo que hereda T-031 y la purga sin `pg_cron`. Sin detalles
+  explotables de la revisión.
+- **`docs/arquitectura.md`:** sección nueva "Consentimiento de datos de salud"; corregida la línea de la
+  reserva que decía que no toca el consentimiento (ahora agrega un evento sin tocar la ficha); ruta
+  `/privacidad` con versión; reserva en línea en "Funciones del producto".
+- **`README.md`:** viñeta del ADR 005 en la arquitectura, fila `20261210000000_privacy_consents` en la tabla
+  de migraciones, despliegue junto con el código de T-003 y comando de `pg_cron` de la purga nueva.
+- **Tablero:** T-003.8 y T-003 `hecha`; la nota "Esperando al dueño" se queda arriba y dice que la política
+  es provisional. Corregí "ver nota abajo" → "arriba" en T-003.
+
+### Pendiente
+
+- Respuesta del dueño a las preguntas de arriba (política final, validez sin verificar, conservación,
+  menores). La política se cambia con una migración de una línea.
+- T-031 antes de recibir datos reales.
