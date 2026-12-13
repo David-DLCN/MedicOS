@@ -22,7 +22,7 @@ export const BOOKING_ERRORS: Readonly<Record<string, string>> = {
   too_far: "Ese horario todavía no está abierto. Elige una fecha más cercana.",
   outside_hours: "Ese horario está fuera de la agenda del médico. Elige otro.",
   slot_taken: "Alguien acaba de reservar ese horario. Elige otro.",
-  form_expired: "Esta página ya expiró. Recárgala para confirmar tu cita.",
+  form_expired: "Esta página ya expiró. Actualízala para confirmar tu cita.",
   too_fast: "Revisa tus datos y vuelve a confirmar.",
   rate_limited:
     "Este consultorio recibió muchas reservas en poco tiempo. Intenta más tarde o llama al consultorio.",

@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { cn } from "@/lib/utils";
 import { bookAppointment, type BookingFormState } from "./actions";
+import { BOOKING_ERRORS } from "./booking-errors";
+import { BOOKING_HONEYPOT_FIELD, BOOKING_STAMP_FIELD } from "./form-fields";
 
 const inputClass =
   "mt-1 h-11 w-full rounded-lg border bg-surface px-3 text-base sm:text-sm focus:border-primary focus:outline-2 focus:outline-primary/20";
@@ -64,13 +67,18 @@ export function BookingForm({
   typeId,
   startsAt,
   today,
+  stamp,
 }: {
   slug: string;
   typeId: string;
   startsAt: string;
   /** "YYYY-MM-DD", upper bound for the birth date. */
   today: string;
+  /** Signed form stamp from `getBookingFormStamp` (ADR 004); fresh on every page request. */
+  stamp: string;
 }) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [state, action, pending] = useActionState<BookingFormState, FormData>(bookAppointment, {});
   const errors = state.fields ?? {};
   const firstName = useField();
@@ -95,6 +103,11 @@ export function BookingForm({
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="typeId" value={typeId} />
       <input type="hidden" name="startsAt" value={startsAt} />
+      <input type="hidden" name={BOOKING_STAMP_FIELD} value={stamp} />
+      {/* Honeypot (ADR 004 section 4): off-screen, out of the tab order and hidden from screen readers. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-[10000px] top-auto size-px overflow-hidden">
+        <input type="text" name={BOOKING_HONEYPOT_FIELD} tabIndex={-1} autoComplete="off" defaultValue="" />
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nombre(s)" error={errors.firstName}>
@@ -187,6 +200,19 @@ export function BookingForm({
               <Link href={`/medicos/${slug}?tipo=${encodeURIComponent(typeId)}`} className="font-medium underline">
                 Elegir otro horario
               </Link>
+            </>
+          ) : null}
+          {state.error === BOOKING_ERRORS.form_expired ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => startRefresh(() => router.refresh())}
+                className="inline-flex min-h-11 items-center font-medium underline"
+              >
+                {refreshing ? "Actualizando…" : "Actualizar y reintentar"}
+              </button>
             </>
           ) : null}
         </div>

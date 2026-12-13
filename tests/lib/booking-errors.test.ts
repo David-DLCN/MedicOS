@@ -32,7 +32,7 @@ describe("bookingErrorOutcome", () => {
 
   it("usa los textos del ADR 004 §5", () => {
     expect(bookingErrorOutcome({ message: "form_expired" }).message).toBe(
-      "Esta página ya expiró. Recárgala para confirmar tu cita.",
+      "Esta página ya expiró. Actualízala para confirmar tu cita.",
     );
     expect(bookingErrorOutcome({ message: "too_fast" }).message).toBe("Revisa tus datos y vuelve a confirmar.");
     expect(bookingErrorOutcome({ message: "invalid_time" }).message).toBe("Ese horario no está disponible. Elige otro.");
