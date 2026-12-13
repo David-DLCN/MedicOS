@@ -75,3 +75,5 @@ export const listPublicDoctors = (filters: DirectoryFilters = {}) => source.list
 export const getPublicDoctor = (slug: string) => source.getPublicDoctor(slug);
 export const listBusyTimes = (slug: string, range: DateRange) => source.listBusyTimes(slug, range);
 export const getBooking = (token: string) => source.getBooking(token);
+/** Signed stamp for the booking form (ADR 004); null if the doctor does not take online bookings. */
+export const getBookingFormStamp = (slug: string) => source.getBookingFormStamp(slug);

@@ -190,4 +190,8 @@ export const mockSource: DataSource = {
     };
     return { status: "ok", value };
   },
+  async getBookingFormStamp(slug) {
+    // Demo: fictional stamp, never checked (nothing is stored, nothing is limited).
+    return DEMO_DIRECTORY.some((d) => d.slug === slug && d.published) ? "demo" : null;
+  },
 };

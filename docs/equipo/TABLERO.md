@@ -18,7 +18,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-002.1 | Migración `booking_abuse_guards`: secreto y marca del formulario (HMAC con `sha256`), `book_appointment` con `p_form_stamp`, validación estricta y rejilla de horarios, topes por correo y recientes por teléfono, alcances `booking_doctor`/`booking_doctor_day` en `link_rate_limit`, purga a 2 días | backend-supabase | seguridad | — | P0 | en revisión |
 | T-002.2 | `src/lib/domain/booking-input.ts`: `parseBookingInput`, normalización y reglas de nombre, correo y celular, `BOOKING_LIMITS` | dominio | qa | — | P0 | en revisión |
 | T-002.3 | `src/lib/integrations/booking-guards.ts`: `HumanCheck` y `PhoneVerifier` con adaptadores no-op; doc en `docs/integraciones/` | integraciones | — | — | P0 | en revisión |
-| T-002.4 | `getBookingFormStamp` en `DataSource` (Supabase y demo); `bookAppointment` con campo trampa, `parseBookingInput`, guardas y mensajes nuevos | backend-supabase | — | T-002.1 a T-002.3 | P0 | pendiente |
+| T-002.4 | `getBookingFormStamp` en `DataSource` (Supabase y demo); `bookAppointment` con campo trampa, `parseBookingInput`, guardas y mensajes nuevos | backend-supabase | — | T-002.1 a T-002.3 | P0 | en revisión |
 | T-002.5 | Página `agendar` y `booking-form.tsx`: marca en campo oculto y campo trampa accesible | frontend | — | T-002.4 | P0 | pendiente |
 | T-002.6 | Pruebas de la reserva endurecida (`test:db`, dominio, demo) y ajuste de `bookingArgs` | qa | backend-supabase | T-002.1 (T-002.2 y T-002.4 para las unitarias) | P0 | pendiente |
 | T-002.7 | Revisión de seguridad de T-002 | seguridad | — | T-002.1 a T-002.6 | P0 | pendiente |

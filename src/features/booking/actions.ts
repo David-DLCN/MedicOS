@@ -6,10 +6,13 @@ import { isUuid } from "@/lib/data/ids";
 import { getNow, getPublicDoctor, listBusyTimes } from "@/lib/data/repository";
 import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
 import { availableDays } from "@/lib/domain/availability";
+import { parseBookingInput } from "@/lib/domain/booking-input";
 import { addDays } from "@/lib/domain/dates";
-import { toE164Mx } from "@/lib/domain/phone";
+import { getBookingGuards } from "@/lib/integrations/booking-guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { BOOKING_ERRORS, BOOKING_GENERIC_ERROR, bookingErrorOutcome } from "./booking-errors";
 import { encodeDemoBooking } from "./demo-token";
+import { BOOKING_HONEYPOT_FIELD } from "./form-fields";
 
 export interface BookingFormState {
   error?: string;
@@ -23,91 +26,85 @@ export interface CancelState {
   message?: string;
 }
 
-/** Codes raised by book_appointment (supabase/migrations/20261201000000_online_booking.sql). */
 const NOT_FOUND = "No encontramos esta cita.";
 
-const BOOKING_ERRORS: Record<string, string> = {
-  consent_required: "Para agendar necesitas aceptar el aviso de privacidad.",
-  doctor_not_found: "Este médico ya no recibe reservas en línea.",
-  type_not_found: "Esa consulta ya no está disponible. Elige otra.",
-  invalid_name: "Escribe tu nombre y tus apellidos.",
-  invalid_phone: "Escribe un celular de 10 dígitos.",
-  invalid_email: "Ese correo no es válido.",
-  invalid_birth_date: "Revisa tu fecha de nacimiento.",
-  too_soon: "Ese horario ya no se puede reservar en línea. Elige otro.",
-  too_far: "Ese horario todavía no está abierto. Elige una fecha más cercana.",
-  outside_hours: "Ese horario está fuera de la agenda del médico. Elige otro.",
-  slot_taken: "Alguien acaba de reservar ese horario. Elige otro.",
-  too_many_bookings: "Ya tienes 3 citas pendientes con este médico. Cancela alguna o llama al consultorio.",
-};
-
-const SLOT_CODES = new Set(["slot_taken", "too_soon", "too_far", "outside_hours"]);
-
-function read(form: FormData) {
-  return (key: string) => String(form.get(key) ?? "").trim();
+/** Text fields of the form as plain strings (files and repeated keys ignored: first value wins). */
+function formStrings(form: FormData): Record<string, string> {
+  const raw: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    if (typeof value === "string" && !Object.hasOwn(raw, key)) raw[key] = value;
+  }
+  return raw;
 }
 
-function validBirthDate(value: string, now: Date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) && value >= "1900-01-01" && date <= now;
-}
-
+/**
+ * Public booking (ADR 004). The checks that matter live in `book_appointment`; these are the first
+ * layer: honeypot, strict input, human check (no-op today), then the database, then phone
+ * verification (no-op today) before redirecting to the private link.
+ */
 export async function bookAppointment(_: BookingFormState, form: FormData): Promise<BookingFormState> {
-  const value = read(form);
-  const slug = value("slug");
-  const typeId = value("typeId");
-  const startsAt = value("startsAt");
-  const firstName = value("firstName");
-  const lastName = value("lastName");
-  const birthDate = value("birthDate");
-  const phone = toE164Mx(value("phone"));
-  const email = value("email").toLowerCase();
-  const consent = form.get("consent") === "on";
+  const raw = formStrings(form);
 
-  const fields: Record<string, string> = {};
-  if (firstName.length < 2) fields.firstName = "Escribe tu nombre.";
-  if (lastName.length < 2) fields.lastName = "Escribe tus apellidos.";
-  if (!validBirthDate(birthDate, new Date())) fields.birthDate = "Revisa tu fecha de nacimiento.";
-  if (!phone) fields.phone = "Escribe un celular de 10 dígitos.";
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fields.email = "Ese correo no es válido.";
-  if (!consent) fields.consent = "Necesitamos tu autorización para agendar.";
-  if (Object.keys(fields).length > 0) return { error: "Revisa los datos marcados.", fields };
-  if (Number.isNaN(Date.parse(startsAt))) return { error: "Elige un horario.", slotTaken: true };
+  // 1. Honeypot filled: generic answer, no database, no log (ADR 004 §4).
+  if ((raw[BOOKING_HONEYPOT_FIELD] ?? "").trim() !== "") return { error: BOOKING_GENERIC_ERROR };
 
+  // 2. Strict input. Birth date against the UTC day (never earlier than the clinic's); SQL decides
+  //    with the clinic's own zone.
+  const now = getNow();
+  const parsed = parseBookingInput(raw, now.toISOString().slice(0, 10));
+  if (!parsed.ok) {
+    if ("slot" in parsed) return { error: "Elige un horario.", slotTaken: true };
+    const fields: Record<string, string> = {};
+    for (const [key, message] of Object.entries(parsed.fields)) if (message) fields[key] = message;
+    return { error: "Revisa los datos marcados.", fields };
+  }
+  const input = parsed.value;
+
+  // 3. Human check (no-op until T-028).
+  const guards = getBookingGuards();
+  const { formField } = guards.humanCheck;
+  const human = await guards.humanCheck.verify(formField ? (raw[formField] ?? null) : null);
+  if (!human.ok) {
+    if (human.reason === "unavailable") console.error("[booking] human check unavailable");
+    return { error: BOOKING_GENERIC_ERROR };
+  }
+
+  // 4. Book.
   let token: string;
   if (IS_LIVE) {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("book_appointment", {
-      p_slug: slug,
-      p_consultation_type_id: typeId,
-      p_starts_at: new Date(startsAt).toISOString(),
-      p_first_name: firstName,
-      p_last_name: lastName,
-      p_date_of_birth: birthDate,
-      p_phone: phone,
-      p_email: email,
-      p_privacy_consent: consent,
+      p_slug: input.slug,
+      p_consultation_type_id: input.typeId,
+      p_starts_at: input.startsAt,
+      p_first_name: input.firstName,
+      p_last_name: input.lastName,
+      p_date_of_birth: input.birthDate,
+      p_phone: input.phone,
+      p_email: input.email,
+      p_privacy_consent: true, // parseBookingInput requires consent "on"
+      p_form_stamp: input.stamp,
     });
     if (error) {
-      const code = error.message.trim();
-      if (!BOOKING_ERRORS[code]) console.error("[booking] Supabase error:", error.message);
-      return {
-        error: BOOKING_ERRORS[code] ?? "No pudimos agendar tu cita. Intenta de nuevo en un momento.",
-        slotTaken: SLOT_CODES.has(code),
-      };
+      // 5. Expected codes (ADR 004 §5) are not logged; only unknown errors are.
+      const outcome = bookingErrorOutcome(error);
+      if (outcome.log) console.error("[booking] Supabase error:", error.message);
+      return { error: outcome.message, slotTaken: outcome.slotTaken };
     }
-    token = String(data);
+    if (typeof data !== "string" || !isUuid(data)) {
+      console.error("[booking] book_appointment returned no token");
+      return { error: BOOKING_GENERIC_ERROR };
+    }
+    token = data;
   } else {
-    // Demo: nothing is stored, but the same rules apply to the chosen time.
-    const doctor = await getPublicDoctor(slug);
-    const type = doctor?.consultationTypes.find((t) => t.id === typeId);
+    // Demo: nothing is stored and the stamp is not checked, but the same rules apply to the chosen time.
+    const doctor = await getPublicDoctor(input.slug);
+    const type = doctor?.consultationTypes.find((t) => t.id === input.typeId);
     if (!doctor || !type) return { error: BOOKING_ERRORS.type_not_found };
-    const now = getNow();
-    const starts = new Date(startsAt);
+    const starts = new Date(input.startsAt);
     // Same clinic calendar the widget used to offer the slot.
     const timeZone = doctor.clinic.timeZone;
-    const busy = await listBusyTimes(slug, { from: now, to: addDays(now, doctor.horizonDays + 1, timeZone) });
+    const busy = await listBusyTimes(input.slug, { from: now, to: addDays(now, doctor.horizonDays + 1, timeZone) });
     const [day] = availableDays({
       schedule: doctor.schedule,
       durationMinutes: type.durationMinutes,
@@ -122,7 +119,16 @@ export async function bookAppointment(_: BookingFormState, form: FormData): Prom
     if (!day?.slots.some((slot) => slot.getTime() === starts.getTime())) {
       return { error: BOOKING_ERRORS.slot_taken, slotTaken: true };
     }
-    token = encodeDemoBooking({ slug, typeId, startsAt: starts.toISOString(), firstName });
+    token = encodeDemoBooking({ slug: input.slug, typeId: input.typeId, startsAt: input.startsAt, firstName: input.firstName });
+  }
+
+  // 6. Phone verification (no-op until T-029). The booking is already stored: a failure here must
+  //    not hide the private link from the patient.
+  try {
+    await guards.phoneVerifier.start({ bookingToken: token, phone: input.phone });
+  } catch {
+    // No error details: a provider message could carry the phone number.
+    console.error("[booking] phone verification failed to start:", guards.phoneVerifier.provider);
   }
   redirect(`/cita/${token}?nueva=1`);
 }

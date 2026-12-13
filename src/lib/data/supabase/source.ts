@@ -7,7 +7,7 @@ import type { DataSource, DateRange, PublicLinkResult, SelfInvoiceView } from "@
 import { integrations } from "@/lib/data/mock/seed";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ID } from "@/lib/domain/types";
-import { normalizeSchedule, type BookingView, type PublicDoctor } from "@/lib/domain/booking";
+import { isValidSlug, normalizeSchedule, type BookingView, type PublicDoctor } from "@/lib/domain/booking";
 import type { ActivityEntry, ActivityPage } from "@/lib/domain/activity";
 import {
   toAppointment,
@@ -335,5 +335,13 @@ export const supabaseSource: DataSource = {
       cancelUntil: new Date(row.cancelUntil).toISOString(),
     };
     return { status: "ok", value };
+  },
+  async getBookingFormStamp(slug) {
+    // Same slug rule as parseBookingInput: a malformed slug never reaches the database.
+    if (!isValidSlug(slug)) return null;
+    const db = await createSupabaseServerClient();
+    const { data, error } = await db.rpc("booking_form_stamp", { p_slug: slug });
+    if (error) throw new Error(error.message);
+    return typeof data === "string" && data !== "" ? data : null;
   },
 };

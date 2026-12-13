@@ -78,3 +78,46 @@ quitar; en ese caso SQL responde `invalid_email` (el dominio ya lo habría recha
 **Migraciones que debe correr el dueño del producto, en orden:**
 1. `20261208000000_link_rate_limit.sql` (si aún no está aplicada).
 2. `20261209000000_booking_abuse_guards.sql`, en el mismo despliegue que T-002.4 y T-002.5.
+
+## T-002.4 · Datos y server action
+
+**Estado:** en revisión (pide revisión de `seguridad`, T-002.7: cambia la reserva pública, que crea
+datos de pacientes y registra consentimiento).
+**Archivos cambiados:**
+- `src/lib/data/types.ts`, `src/lib/data/repository.ts`: `getBookingFormStamp(slug): Promise<string | null>`.
+- `src/lib/data/supabase/source.ts`: `rpc("booking_form_stamp")`; `slug` con `isValidSlug` antes de ir a la base.
+- `src/lib/data/mock/source.ts`: `"demo"` si el médico existe y está publicado; si no, `null`. No se comprueba ni limita.
+- `src/lib/data/ids.ts`: ahora reexporta `isUuid` de `src/lib/domain/ids.ts` (sin duplicado).
+- `src/features/booking/actions.ts`: `bookAppointment` reescrita según el flujo del plan.
+- `src/features/booking/booking-errors.ts` (nuevo, puro): textos del ADR 004 §5, `SLOT_CODES` (con
+  `invalid_time`), `bookingErrorOutcome(error)` → `{ message, slotTaken, log }`; `rate_limited` se reconoce
+  con `rateLimitSeconds` y el texto no muestra segundos. El comentario de códigos apunta a la migración nueva.
+- `src/features/booking/form-fields.ts` (nuevo, puro): nombres de los campos nuevos (un archivo
+  `"use server"` solo puede exportar funciones async, por eso no van en `actions.ts`).
+- `tests/lib/booking-errors.test.ts` (nuevo).
+
+**Flujo de `bookAppointment`:**
+1. Campo trampa con valor → error genérico, sin base y sin log.
+2. `parseBookingInput(campos, día UTC de getNow())` → `fields` o `slotTaken` (formato de estado sin cambios).
+3. `getBookingGuards().humanCheck.verify(campo del proveedor o null)`; si falla → genérico (log solo si `unavailable`).
+4. Vivo: `book_appointment` con los datos normalizados y `p_form_stamp`; errores esperados sin log, desconocidos
+   → genérico y log; respuesta que no es uuid → genérico y log. Demo: reglas del widget como antes; la marca no se mira.
+5. `phoneVerifier.start({ bookingToken, phone })`; si lanza, se registra solo el proveedor (sin mensaje, que
+   podría traer el teléfono) y se sigue: la cita ya está guardada.
+6. `redirect("/cita/<token>?nueva=1")`.
+
+**Para frontend (T-002.5)**, importar de `src/features/booking/form-fields.ts`:
+- `BOOKING_STAMP_FIELD` = `"stamp"`: `<input type="hidden">` con el valor de `getBookingFormStamp(slug)`
+  (repositorio). Si devuelve `null`, el médico no recibe reservas: no mostrar el formulario (como hoy con
+  `getPublicDoctor` nulo o sin publicar).
+- `BOOKING_HONEYPOT_FIELD` = `"mc_referencia_extra"`: campo de texto trampa, oculto a la vista y al teclado
+  (`tabIndex={-1}`, `autoComplete="off"`, contenedor `aria-hidden`), vacío por defecto. Nombre poco común a
+  propósito para que el autocompletado del navegador no lo llene.
+- Texto nuevo de error a nivel formulario para `invalid_name`: "Escribe tu nombre y tus apellidos solo con letras."
+
+**Verificación:** `npx tsc --noEmit`, `npm run lint`, `npm test` (402 en verde) y `npm run build` en verde.
+`build` compila aunque el formulario aún no envía la marca; en vivo, hasta T-002.5 toda reserva daría
+`form_expired`. No toqué `tests/db/**`. La prueba de la demo (caso 22: `"demo"` / `null`) queda para `qa`.
+
+**Migraciones que debe correr el dueño del producto:** las mismas de T-002.1 (`20261208000000_link_rate_limit.sql`
+si falta, luego `20261209000000_booking_abuse_guards.sql`), en el mismo despliegue que T-002.4 y T-002.5.
