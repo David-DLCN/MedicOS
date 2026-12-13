@@ -1,8 +1,10 @@
 /** Demo data source: the deterministic fictional dataset, no login. */
 import type { DataSource, DateRange, PublicLinkResult, SelfInvoiceView } from "@/lib/data/types";
 import type { Invoice, PatientDocument } from "@/lib/domain/types";
+import { sortConsents, type PrivacyConsent } from "@/lib/domain/privacy";
 import { queryActivity, type ActivityEntry } from "@/lib/domain/activity";
 import { generateSampleActivity } from "./activity";
+import { generateSampleConsents } from "./consents";
 import { generateSampleDocuments } from "./documents";
 import { generateDataset, type MockDataset } from "./generate";
 import { generateSampleInvoices } from "./invoices";
@@ -14,17 +16,24 @@ import { addDays, startOfDay } from "@/lib/domain/dates";
 import { DEMO_TIME_ZONE } from "@/lib/domain/time-zones";
 
 let dataset:
-  | (MockDataset & { documents: PatientDocument[]; invoices: Invoice[]; activity: ActivityEntry[] })
+  | (MockDataset & {
+      documents: PatientDocument[];
+      invoices: Invoice[];
+      consents: PrivacyConsent[];
+      activity: ActivityEntry[];
+    })
   | null = null;
 function data() {
   if (!dataset) {
     const generated = generateDataset();
     const invoices = generateSampleInvoices(generated.transactions, generated.patients);
+    const consents = generateSampleConsents(generated);
     dataset = {
       ...generated,
       documents: generateSampleDocuments(generated.appointments),
       invoices,
-      activity: generateSampleActivity({ ...generated, invoices }),
+      consents,
+      activity: generateSampleActivity({ ...generated, invoices, consents }),
     };
   }
   return dataset;
@@ -69,6 +78,9 @@ export const mockSource: DataSource = {
     return data()
       .documents.filter((doc) => doc.patientId === patientId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+  async listConsentsForPatient(patientId) {
+    return sortConsents(data().consents.filter((consent) => consent.patientId === patientId));
   },
   async getInvoiceForTransaction(transactionId) {
     return data().invoices.find((invoice) => invoice.transactionId === transactionId) ?? null;

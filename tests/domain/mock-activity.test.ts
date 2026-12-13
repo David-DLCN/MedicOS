@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { DEMO_NOW } from "@/lib/config";
 import { queryActivity, type ActivityEntry } from "@/lib/domain/activity";
 import { generateSampleActivity } from "@/lib/data/mock/activity";
+import { generateSampleConsents } from "@/lib/data/mock/consents";
 import { generateDataset } from "@/lib/data/mock/generate";
 import { generateSampleInvoices } from "@/lib/data/mock/invoices";
 import { mockSource } from "@/lib/data/mock/source";
 
 const base = generateDataset();
 const invoices = generateSampleInvoices(base.transactions, base.patients);
-const conjunto = { ...base, invoices };
+const consents = generateSampleConsents(base);
+const conjunto = { ...base, invoices, consents };
 const bitacora = generateSampleActivity(conjunto);
 
 const ORIGENES_ACCION: Record<string, string[]> = {
@@ -16,6 +18,7 @@ const ORIGENES_ACCION: Record<string, string[]> = {
   appointment: ["view", "create", "update"],
   transaction: ["view", "create", "update"],
   invoice: ["create"],
+  consent: ["create"],
 };
 
 describe("bitácora de ejemplo del modo demo", () => {
@@ -51,6 +54,7 @@ describe("bitácora de ejemplo del modo demo", () => {
       appointment: new Set(base.appointments.map((a) => a.id)),
       transaction: new Set(base.transactions.map((t) => t.id)),
       invoice: new Set(invoices.map((i) => i.id)),
+      consent: new Set(consents.map((c) => c.id)),
     };
     for (const e of bitacora) {
       expect(e.patientId && pacientes.has(e.patientId), `paciente de la línea ${e.id}`).toBe(true);
@@ -117,5 +121,22 @@ describe("bitácora de ejemplo del modo demo", () => {
     const antes = await mockSource.listActivity({ kind: "all", limit: 1 });
     await mockSource.recordView("patient", base.patients[0].id);
     expect(await mockSource.listActivity({ kind: "all", limit: 1 })).toEqual(antes);
+  });
+});
+
+describe("bitácora de ejemplo: consentimientos", () => {
+  it("cada reserva en línea con consentimiento deja una línea create consent con origen public_booking", () => {
+    const lineas = bitacora.filter((e) => e.entity === "consent");
+    // La bitácora de ejemplo se recorta a las líneas más recientes: cada línea es de un consentimiento con cita.
+    const conCita = new Set(consents.filter((c) => c.appointmentId !== null).map((c) => c.id));
+    expect(lineas.length).toBeGreaterThan(0);
+    for (const e of lineas) expect(conCita.has(e.entityId), e.entityId).toBe(true);
+    for (const e of lineas) expect(e).toMatchObject({ action: "create", origin: "public_booking" });
+  });
+
+  it("los consentimientos legacy (de la migración) no dejan línea en la bitácora", () => {
+    const legacy = new Set(consents.filter((c) => c.noticeVersion === "legacy").map((c) => c.id));
+    expect(legacy.size).toBeGreaterThan(0);
+    expect(bitacora.some((e) => e.entity === "consent" && legacy.has(e.entityId))).toBe(false);
   });
 });

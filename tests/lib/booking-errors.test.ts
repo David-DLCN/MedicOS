@@ -19,6 +19,17 @@ const NEW_CODES = [
   "rate_limited",
 ];
 
+describe("bookingErrorOutcome: versión del aviso de privacidad", () => {
+  it("notice_version_invalid pide actualizar la página, no es un horario ocupado y no se registra en el log", () => {
+    expect(bookingErrorOutcome({ message: "notice_version_invalid" })).toEqual({
+      message: "El aviso de privacidad se actualizó. Actualiza la página para revisarlo y confirmar tu cita.",
+      slotTaken: false,
+      log: false,
+    });
+    expect(SLOT_CODES.has("notice_version_invalid")).toBe(false);
+  });
+});
+
 describe("bookingErrorOutcome", () => {
   it("traduce cada código nuevo de book_appointment sin escribir en el log", () => {
     for (const code of NEW_CODES) {

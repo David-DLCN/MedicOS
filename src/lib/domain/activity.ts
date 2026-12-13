@@ -10,10 +10,10 @@ import type { TimeZone } from "./time-zones";
 import type { ID, ISODate, ISODateTime } from "./types";
 
 export type ActivityAction = "view" | "create" | "update" | "delete";
-export type ActivityEntity = "patient" | "appointment" | "transaction" | "invoice";
+export type ActivityEntity = "patient" | "appointment" | "transaction" | "invoice" | "consent";
 export type ActivityOrigin = "app" | "public_booking" | "booking_link" | "invoice_link" | "system";
 /** Entities whose detail screen can be opened (and therefore recorded as a view). */
-export type ViewableEntity = Exclude<ActivityEntity, "invoice">;
+export type ViewableEntity = "patient" | "appointment" | "transaction";
 export type ActivityKind = "all" | "views" | "changes";
 
 export interface ActivityEntry {

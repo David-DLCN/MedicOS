@@ -17,6 +17,7 @@ import type {
 
 import { DEFAULT_SCHEDULE, normalizeSchedule } from "@/lib/domain/booking";
 import type { ActivityAction, ActivityEntity, ActivityEntry, ActivityOrigin } from "@/lib/domain/activity";
+import type { ConsentChannel, ConsentEvent, ConsentVerification, PrivacyConsent } from "@/lib/domain/privacy";
 import { DEFAULT_TIME_ZONE, isClinicTimeZone, type ClinicTimeZone } from "@/lib/domain/time-zones";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows come untyped from PostgREST */
@@ -184,7 +185,7 @@ export function toInvoice(row: Row): Invoice {
 }
 
 const ACTIVITY_ACTIONS: readonly ActivityAction[] = ["view", "create", "update", "delete"];
-const ACTIVITY_ENTITIES: readonly ActivityEntity[] = ["patient", "appointment", "transaction", "invoice"];
+const ACTIVITY_ENTITIES: readonly ActivityEntity[] = ["patient", "appointment", "transaction", "invoice", "consent"];
 const ACTIVITY_ORIGINS: readonly ActivityOrigin[] = ["app", "public_booking", "booking_link", "invoice_link", "system"];
 
 function oneOf<T extends string>(allowed: readonly T[], value: unknown): value is T {
@@ -217,5 +218,34 @@ export function toActivityEntry(
     byCurrentUser: currentUserId !== null && row.actor_user_id === currentUserId,
     changedFields: Array.isArray(row.changed_fields) ? row.changed_fields.map(String) : [],
     patientName: patientId ? (names.get(patientId) ?? null) : null,
+  };
+}
+
+const CONSENT_EVENTS: readonly ConsentEvent[] = ["granted", "revoked"];
+const CONSENT_CHANNELS: readonly ConsentChannel[] = ["online_booking", "in_clinic"];
+const CONSENT_VERIFICATIONS: readonly ConsentVerification[] = ["unverified", "verified"];
+
+/**
+ * privacy_consents row -> PrivacyConsent (ADR 005). Unlike the access log, an
+ * unknown catalog value throws: this is the legal record of consent, so a
+ * newer database must not be shown as something else nor silently dropped.
+ * The message names the column only (no ids, no values).
+ */
+export function toPrivacyConsent(row: Row): PrivacyConsent {
+  if (!oneOf(CONSENT_EVENTS, row.event)) throw new Error("[data] privacy_consents: unknown event");
+  if (!oneOf(CONSENT_CHANNELS, row.channel)) throw new Error("[data] privacy_consents: unknown channel");
+  if (!oneOf(CONSENT_VERIFICATIONS, row.verification)) throw new Error("[data] privacy_consents: unknown verification");
+  if (typeof row.notice_version !== "string" || row.notice_version === "") {
+    throw new Error("[data] privacy_consents: missing notice_version");
+  }
+  return {
+    id: row.id,
+    patientId: row.patient_id,
+    appointmentId: row.appointment_id ?? null,
+    event: row.event,
+    occurredAt: iso(row.occurred_at)!,
+    noticeVersion: row.notice_version,
+    channel: row.channel,
+    verification: row.verification,
   };
 }

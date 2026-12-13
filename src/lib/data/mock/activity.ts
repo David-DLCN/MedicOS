@@ -6,9 +6,14 @@
  *
  * Like the real log, it holds no personal values: only who/what/when and the
  * names of changed columns. `patientName` is filled in from the dataset.
+ *
+ * Each online booking with a sample consent event (mock/consents.ts) gets a
+ * `create consent` line with origin `public_booking`, at the consent's instant,
+ * right after the appointment line (as `book_appointment` does, ADR 005).
  */
 import { DEMO_NOW } from "@/lib/config";
 import type { ActivityAction, ActivityEntity, ActivityEntry, ActivityOrigin } from "@/lib/domain/activity";
+import type { PrivacyConsent } from "@/lib/domain/privacy";
 import type { Appointment, ID, Invoice, Patient, Transaction } from "@/lib/domain/types";
 import { createRandom } from "./random";
 
@@ -23,6 +28,8 @@ export interface ActivityDataset {
   appointments: Appointment[];
   transactions: Transaction[];
   invoices: Invoice[];
+  /** Sample consent events; without them no consent lines are generated. */
+  consents?: readonly PrivacyConsent[];
 }
 
 interface Draft {
@@ -45,6 +52,10 @@ export function generateSampleActivity(dataset: ActivityDataset, seed = 20261113
   const patientsById = new Map(dataset.patients.map((patient) => [patient.id, patient]));
   const transactionByAppointment = new Map(dataset.transactions.map((txn) => [txn.appointmentId, txn]));
   const transactionsById = new Map(dataset.transactions.map((txn) => [txn.id, txn]));
+  const consentByAppointment = new Map<ID, PrivacyConsent>();
+  for (const consent of dataset.consents ?? []) {
+    if (consent.appointmentId !== null && consent.channel === "online_booking") consentByAppointment.set(consent.appointmentId, consent);
+  }
   const firstAppointment = new Map<ID, ID>();
   for (const apt of [...dataset.appointments].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
     if (!firstAppointment.has(apt.patientId)) firstAppointment.set(apt.patientId, apt.id);
@@ -72,7 +83,13 @@ export function generateSampleActivity(dataset: ActivityDataset, seed = 20261113
       bookedAt = startsAt - random.int(2, 12) * DAY - random.int(0, 8 * 60) * MINUTE;
     }
     bookedAt = Math.min(bookedAt, startsAt - 30 * MINUTE);
+    // The consent is recorded in the same transaction as the booking: same instant, after it.
+    const consent = isMarketplace ? consentByAppointment.get(apt.id) : undefined;
+    if (consent) bookedAt = Date.parse(consent.occurredAt);
     add({ ...base, at: bookedAt, action: "create", entity: "appointment", entityId: apt.id, origin: bookingOrigin });
+    if (consent) {
+      add({ ...base, at: bookedAt, action: "create", entity: "consent", entityId: consent.id, origin: "public_booking" });
+    }
     if (isMarketplace && random.chance(0.4)) {
       add({ ...base, at: bookedAt + random.int(1, 30) * MINUTE, action: "view", entity: "appointment", entityId: apt.id, origin: "booking_link" });
     }

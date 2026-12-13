@@ -941,13 +941,14 @@ describe.skipIf(!dbAvailable())("Contadores por médico (booking_doctor y bookin
 });
 
 describe.skipIf(!dbAvailable())("Catálogo: funciones, tabla e índice de la migración", () => {
-  const firma10 = "public.book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text)";
+  const firma11 = "public.book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text, text)";
 
-  it("solo existe book_appointment de 10 parámetros: la de 9 ya no existe", () =>
+  it("solo existe book_appointment de 11 parámetros: la de 9 y la de 10 ya no existen", () =>
     asOwner(async (s) => {
       const filas = await s.rows<{ n: number }>("select pronargs::int as n from pg_proc where proname = 'book_appointment' and pronamespace = 'public'::regnamespace");
-      expect(filas).toEqual([{ n: 10 }]);
+      expect(filas).toEqual([{ n: 11 }]);
       expect(await errorOf(s, "select 'public.book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean)'::regprocedure")).toMatch(/does not exist/);
+      expect(await errorOf(s, "select 'public.book_appointment(text, uuid, timestamptz, text, text, date, text, text, boolean, text)'::regprocedure")).toMatch(/does not exist/);
     }));
 
   it("book_appointment es security definer, con search_path vacío y ejecutable por anon y authenticated, no por public ni service_role", () =>
@@ -960,7 +961,7 @@ describe.skipIf(!dbAvailable())("Catálogo: funciones, tabla e índice de la mig
                 coalesce(proacl::text like '%,=X/%' or proacl::text like '{=X/%', false) as pub,
                 provolatile::text as v
          from pg_proc where oid = $1::regprocedure`,
-        [firma10],
+        [firma11],
       );
       expect(f.sec).toBe(true);
       expect(f.cfg).toContain('search_path=""');

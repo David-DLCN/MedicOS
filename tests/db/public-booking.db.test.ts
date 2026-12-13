@@ -125,12 +125,12 @@ describe.skipIf(!dbAvailable())("Reserva en línea del paciente", () => {
       expect(v.patientFirstName).toBe("Paciente");
     }));
 
-  it("la reserva crea al paciente con su consentimiento y la cita queda en el consultorio correcto", () =>
+  it("la reserva crea al paciente, su cita y el consentimiento ligado a la cita, en el consultorio correcto", () =>
     visitante(async (s) => {
       expect((await reservar(s)).ok).toBe(true);
       await s.query("reset role");
       const rows = await s.rows<{ doctor_id: string; channel: string; consent: boolean; ends: string }>(
-        `select a.doctor_id, a.channel, p.privacy_consent_at is not null as consent, a.ends_at::text as ends
+        `select a.doctor_id, a.channel, exists (select 1 from public.privacy_consents c where c.patient_id = p.id and c.appointment_id = a.id and c.event = 'granted') as consent, a.ends_at::text as ends
          from public.appointments a join public.patients p on p.id = a.patient_id
          where p.last_name = 'Reserva'`,
       );

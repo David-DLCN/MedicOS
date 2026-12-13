@@ -30,6 +30,8 @@ const ENTITY: Record<ActivityEntity, { noun: string; feminine: boolean; opened: 
   appointment: { noun: "Cita", feminine: true, opened: "el detalle de la cita" },
   transaction: { noun: "Cobro", feminine: false, opened: "el recibo" },
   invoice: { noun: "Factura", feminine: true, opened: "la factura" },
+  // Never opened from the log (not a ViewableEntity); "opened" is only a type placeholder.
+  consent: { noun: "Consentimiento", feminine: false, opened: "el consentimiento" },
 };
 
 const ACTION_PARTICIPLE: Record<Exclude<ActivityAction, "view">, string> = {
@@ -56,7 +58,10 @@ export function describeActivity(entry: ActivityEntry): string {
     return `${entry.byCurrentUser ? "Abriste" : "Se abrió"} ${entity.opened}`;
   }
 
-  const participle = `${ACTION_PARTICIPLE[entry.action]}${entity.feminine ? "a" : "o"}`;
+  const participle =
+    entry.entity === "consent" && entry.action === "create"
+      ? "registrado"
+      : `${ACTION_PARTICIPLE[entry.action]}${entity.feminine ? "a" : "o"}`;
   const origin =
     entry.origin === "app" && !entry.byCurrentUser ? " por otra persona del consultorio" : ORIGIN_SUFFIX[entry.origin];
   const fields =

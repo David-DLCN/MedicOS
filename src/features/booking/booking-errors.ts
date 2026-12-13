@@ -1,6 +1,8 @@
 /**
  * Patient-facing messages for the errors raised by `book_appointment`
- * (supabase/migrations/20261209000000_booking_abuse_guards.sql; ADR 004 §5). Pure, so it can be tested.
+ * (supabase/migrations/20261210000000_privacy_consents.sql, which keeps the codes of
+ * 20261209000000_booking_abuse_guards.sql and adds `notice_version_invalid`; ADR 004 §5, ADR 005).
+ * Pure, so it can be tested.
  * Expected codes are not logged on the server; only unknown errors are.
  */
 import { rateLimitSeconds } from "@/lib/data/supabase/rate-limit";
@@ -13,6 +15,8 @@ const BOOKING_CONTACT_LIMIT_ERROR = "No pudimos agendar esta cita en línea. Lla
 
 export const BOOKING_ERRORS: Readonly<Record<string, string>> = {
   consent_required: "Para agendar necesitas aceptar el aviso de privacidad.",
+  // The notice changed since the page was loaded (ADR 005 §1). Not a slot problem; not logged.
+  notice_version_invalid: "El aviso de privacidad se actualizó. Actualiza la página para revisarlo y confirmar tu cita.",
   doctor_not_found: "Este médico ya no recibe reservas en línea.",
   type_not_found: "Esa consulta ya no está disponible. Elige otra.",
   invalid_name: "Escribe tu nombre y tus apellidos solo con letras.",

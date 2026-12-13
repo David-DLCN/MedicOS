@@ -177,11 +177,12 @@ export function BookingForm({
             className="mt-0.5 size-4 shrink-0 accent-primary"
           />
           <span>
-            Acepto el{" "}
+            Leí el{" "}
             <Link href="/privacidad" target="_blank" className="font-medium text-primary hover:underline">
               aviso de privacidad
             </Link>{" "}
-            y autorizo que el médico use estos datos para atender y recordarme mi cita.
+            y acepto que el médico use mis datos para agendar y recordarme mi cita, y que trate mis{" "}
+            <strong className="font-semibold">datos de salud</strong> para atenderme en la consulta.
           </span>
         </label>
         {errors.consent ? (
@@ -202,7 +203,7 @@ export function BookingForm({
               </Link>
             </>
           ) : null}
-          {state.error === BOOKING_ERRORS.form_expired ? (
+          {state.error === BOOKING_ERRORS.form_expired || state.error === BOOKING_ERRORS.notice_version_invalid ? (
             <>
               {" "}
               <button

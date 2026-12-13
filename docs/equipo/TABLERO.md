@@ -4,6 +4,13 @@ Estados: `pendiente` · `en curso` · `bloqueada` · `en revisión` · `hecha`.
 Prioridad: **P0** bloquea el lanzamiento público · **P1** antes de cobrar · **P2** después.
 El agente que toma una tarea cambia su estado aquí; el líder técnico la marca `hecha`.
 
+> **Esperando al dueño del producto (T-003, con su abogado):** (1) si un paciente existente que vuelve a
+> reservar reutiliza su consentimiento anterior o registra uno nuevo en cada reserva; (2) si vale un
+> consentimiento en línea sin verificar que lo da el titular. Mientras no responda queda la opción
+> conservadora: **un consentimiento por reserva** (`privacy_consent_policy()` = `per_booking`, ADR 005 §3),
+> siempre "sin verificar" hasta T-029. Cambiarla es una migración de una línea. Preguntas completas en
+> `entregas/T-003-arquitecto.md`.
+
 ## Fase 1 · Cerrar la puerta (días 1–30)
 
 | ID | Tarea | Dueño | Apoyo | Depende de | Prioridad | Estado |
@@ -23,7 +30,15 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-002.6 | Pruebas de la reserva endurecida (`test:db`, dominio, demo) y ajuste de `bookingArgs` | qa | backend-supabase | T-002.1 (T-002.2 y T-002.4 para las unitarias) | P0 | hecha |
 | T-002.7 | Revisión de seguridad de T-002 | seguridad | — | T-002.1 a T-002.6 | P0 | hecha |
 | T-002.8 | Docs con el ADR 004 (después del commit) | arquitecto | — | T-002.7 | P1 | hecha |
-| T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso) | backend-supabase | seguridad, frontend | T-002 | P0 | pendiente |
+| T-003 | Registro de consentimiento expreso para datos de salud (quién, cuándo, versión del aviso, canal, verificación). Plan: ADR 005 y `entregas/T-003-arquitecto.md`. **La política final espera al dueño** (ver nota abajo); se construye con la opción conservadora | backend-supabase | dominio, seguridad, frontend, qa | T-002 | P0 | en curso |
+| T-003.1 | Migración `privacy_consents`: tablas `privacy_notice_versions` y `privacy_consents` (append-only, RLS), `privacy_consent_policy()` = `per_booking`, `book_appointment` con `p_privacy_notice_version` (11 parámetros), entidad `consent` en la bitácora, backfill `legacy` y borrado de `patients.privacy_consent_at`, retención y purga | backend-supabase | seguridad | — | P0 | hecha |
+| T-003.2 | `src/lib/domain/privacy.ts` (`PRIVACY_NOTICE_VERSION`, tipos, `currentConsent`, `noticeVersionLabel`); `consent` en `ActivityEntity` y `ViewableEntity` explícito | dominio | qa | — | P0 | hecha |
+| T-003.3 | `listConsentsForPatient` en `DataSource` (Supabase y demo), versión en la reserva, error `notice_version_invalid`, consentimientos en la bitácora de la demo | backend-supabase | — | T-003.1, T-003.2 | P0 | hecha |
+| T-003.4 | Aviso de privacidad con versión y registro del consentimiento; propuesta de texto de la casilla (borrador para el abogado) | seguridad | — | T-003.2 | P0 | hecha |
+| T-003.5 | Tarjeta "Privacidad" en la ficha, etiquetas de actividad, casilla y "Actualizar y reintentar" en la reserva | frontend | — | T-003.2 a T-003.4 | P0 | hecha |
+| T-003.6 | Pruebas del consentimiento (`test:db`, dominio, demo, errores) y ajuste de `bookingArgs` | qa | backend-supabase | T-003.1 (T-003.2 y T-003.3 para las unitarias) | P0 | hecha |
+| T-003.7 | Revisión de seguridad de T-003. Aprobada con cambios (ver `entregas/T-003-seguridad.md`, parte 2) | seguridad | — | T-003.1 a T-003.6 | P0 | hecha |
+| T-003.8 | Docs con el ADR 005 (después del commit) | arquitecto | — | T-003.7 | P1 | pendiente |
 | T-004 | Configurar Vitest y cubrir `src/lib/domain` | qa | dominio | — | P0 | hecha |
 | T-005 | Pruebas de RLS con dos consultorios contra Supabase local, y de la migración de zona horaria (`book_appointment` en Tijuana, `check` de zonas) | qa | backend-supabase | T-004 | P0 | hecha |
 | T-006 | GitHub Actions: tsc, lint, build y pruebas (unitarias y de base de datos) en cada push y PR (`.github/workflows/ci.yml`, primera corrida en verde) | qa | — | T-004 | P0 | hecha |
@@ -54,7 +69,8 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-027 | Protección en el borde contra peticiones masivas a la API pública (reglas de la plataforma de hosting y de Supabase, tiempos máximos de consulta) | seguridad | arquitecto | Proveedor y plan (dueño del producto) | P1 | pendiente |
 | T-028 | Captcha de terceros en la reserva pública sobre `HumanCheck` (ADR 004 §6): ADR propio, reserva fuera de `anon` con credencial de servidor, CSP del widget | integraciones | backend-supabase, seguridad, frontend | T-002; cuenta del proveedor y llave de servidor (dueño del producto) | P1 | pendiente |
 | T-029 | Verificación del teléfono por WhatsApp en la reserva sobre `PhoneVerifier` (ADR 004 §6): cita "por verificar" en la base, código con hash, intentos limitados | integraciones | backend-supabase, seguridad, frontend | T-002, T-013 | P1 | pendiente |
-| T-030 | Seguimiento de T-002 (revisión final): `yearsBefore` con 29 de febrero en `booking-input.ts`; comparar también el apellido al reutilizar la ficha del paciente (migración nueva); `invalid_birth_date` de la base al campo; pruebas unitarias de `bookAppointment`; subir Next por el aviso de PostCSS | backend-supabase | dominio, qa | T-002 | P2 | pendiente |
+| T-030 | Seguimiento de T-002 (revisión final): `yearsBefore` con 29 de febrero en `booking-input.ts`; comparar también el apellido al reutilizar la ficha del paciente (migración nueva); `invalid_birth_date` de la base al campo; pruebas unitarias de `bookAppointment`; subir Next por el aviso de PostCSS; registrar en el log del servidor `notice_version_invalid` de la reserva (señal de app y base desalineadas, revisión de T-003) | backend-supabase | dominio, qa | T-002 | P2 | pendiente |
+| T-031 | Consentimiento registrado por el médico en el consultorio (canal `in_clinic`) y revocación desde el panel, sobre la tabla de T-003 (ADR 005 §10). Requisito de la revisión de T-003: ADR propio que defina el estado vigente y la purga según el nivel de confianza de cada evento (en consultorio o verificado frente a en línea sin verificar), revisado por seguridad antes de implementar. Bloquea recibir datos reales: el aviso ya promete la revocación | backend-supabase | frontend, seguridad, qa | T-003; alta manual de pacientes; respuesta del dueño a las preguntas 3 y 5 de T-003 | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 

@@ -14,11 +14,13 @@ import {
   getPatient,
   getPracticeContext,
   listAppointmentsForPatient,
+  listConsentsForPatient,
   listDocumentsForPatient,
   listTransactionsForAppointments,
   recordView,
 } from "@/lib/data/repository";
 import { PatientDocuments } from "@/features/documents/patient-documents";
+import { PrivacyConsentsCard } from "@/features/patients/privacy-consents-card";
 import { ageOn } from "@/lib/domain/dates";
 import { indexById, patientName } from "@/lib/domain/lookup";
 import { summarizePatients } from "@/lib/domain/patients";
@@ -47,10 +49,11 @@ export default async function PatientProfilePage({ params }: { params: Params })
   await recordView("patient", patient.id);
 
   const now = getNow();
-  const [context, appointments, storedDocuments] = await Promise.all([
+  const [context, appointments, storedDocuments, consents] = await Promise.all([
     getPracticeContext(),
     listAppointmentsForPatient(patient.id),
     listDocumentsForPatient(patient.id),
+    listConsentsForPatient(patient.id),
   ]);
   const timeZone = context.clinic.timeZone;
   const transactions = await listTransactionsForAppointments(appointments.map((apt) => apt.id));
@@ -236,6 +239,8 @@ export default async function PatientProfilePage({ params }: { params: Params })
               </dl>
             </CardContent>
           </Card>
+
+          <PrivacyConsentsCard consents={consents} timeZone={timeZone} />
 
           <p className="px-1 text-xs text-subtle">
             MedicOS no almacena historia clínica en esta versión: solo datos administrativos de ejemplo.

@@ -22,6 +22,7 @@ export type {
   ActivityQuery,
   ViewableEntity,
 } from "@/lib/domain/activity";
+export type { PrivacyConsent } from "@/lib/domain/privacy";
 
 const source: DataSource = IS_LIVE ? supabaseSource : mockSource;
 
@@ -54,6 +55,8 @@ export const getTransaction = (id: ID) => source.getTransaction(id);
 export const listTransactions = (range?: DateRange) => source.listTransactions(range);
 /** Stored documents of a patient (newest first). Receipts are generated, not stored. */
 export const listDocumentsForPatient = (patientId: ID) => source.listDocumentsForPatient(patientId);
+/** Privacy consent events of a patient, newest first (ADR 005). */
+export const listConsentsForPatient = (patientId: ID) => source.listConsentsForPatient(patientId);
 export const getInvoiceForTransaction = (transactionId: ID) => source.getInvoiceForTransaction(transactionId);
 export const listInvoices = () => source.listInvoices();
 export const listIntegrations = () => source.listIntegrations();

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { ACCESS_LOG_RETENTION_YEARS } from "@/lib/domain/activity";
+import { PRIVACY_CONSENT_RETENTION_YEARS, PRIVACY_NOTICE_VERSION, noticeVersionLabel } from "@/lib/domain/privacy";
 
 export const metadata: Metadata = { title: "Aviso de privacidad" };
 
 /*
  * Aviso de privacidad integral para pacientes que agendan en línea (LFPDPPP).
  * BORRADOR: debe revisarlo un abogado antes de recibir datos reales, y cada
- * médico debe confirmar sus datos de contacto como responsable.
+ * médico debe confirmar sus datos de contacto como responsable. La versión
+ * sale de PRIVACY_NOTICE_VERSION (ADR 005 §1): si cambia el texto, cambia la
+ * versión (fila nueva en privacy_notice_versions y constante nueva).
  */
 export default function PrivacyPage() {
   return (
@@ -14,7 +17,9 @@ export default function PrivacyPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Aviso de privacidad</h1>
         <p className="mt-1 text-muted">
-          Para pacientes que agendan una cita en línea. Última actualización: diciembre de 2026.
+          Para pacientes que agendan una cita en línea.{" "}
+          <strong className="font-semibold">Versión {PRIVACY_NOTICE_VERSION}</strong>, vigente desde{" "}
+          {noticeVersionLabel(PRIVACY_NOTICE_VERSION)}.
         </p>
       </header>
 
@@ -58,6 +63,28 @@ export default function PrivacyPage() {
       </section>
 
       <section>
+        <h2 className="font-semibold">Datos de salud</h2>
+        <p className="mt-1">
+          En tu consulta, el médico registra en tu expediente datos sobre tu salud (motivo de consulta, diagnóstico,
+          tratamiento). Son datos sensibles: los trata para atenderte y solo con tu consentimiento expreso.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="font-semibold">Registro de tu consentimiento</h2>
+        <p className="mt-1">
+          Cuando aceptas este aviso guardamos un registro con la fecha, la versión del aviso que aceptaste, el canal
+          (por ejemplo, reserva en línea) y la cita que agendaste. No guarda tu dirección IP ni copia tus datos. Cada
+          registro se conserva <strong className="font-semibold">{PRIVACY_CONSENT_RETENTION_YEARS} años</strong>; el más
+          reciente se conserva mientras tu médico tenga tu expediente.
+        </p>
+        <p className="mt-2">
+          Puedes revocar tu consentimiento en el consultorio de tu médico. Revocarlo no borra los registros anteriores:
+          se conservan como prueba de lo que aceptaste.
+        </p>
+      </section>
+
+      <section>
         <h2 className="font-semibold">¿Quién ha visto tus datos?</h2>
         <p className="mt-1">
           Registramos cuándo se consultan o modifican tus datos y cuándo se usan los enlaces de tu cita o de tu
@@ -78,7 +105,10 @@ export default function PrivacyPage() {
 
       <section>
         <h2 className="font-semibold">Cambios a este aviso</h2>
-        <p className="mt-1">Si este aviso cambia, publicaremos la nueva versión en esta misma página.</p>
+        <p className="mt-1">
+          Si este aviso cambia, publicaremos la nueva versión en esta misma página con otro número de versión, y te
+          pediremos aceptarla en tu siguiente reserva.
+        </p>
       </section>
     </article>
   );

@@ -17,6 +17,7 @@ import {
   toDoctor,
   toInvoice,
   toPatient,
+  toPrivacyConsent,
   toActivityEntry,
   toPublicClinic,
   toTimeZone,
@@ -147,6 +148,23 @@ export const supabaseSource: DataSource = {
   async listDocumentsForPatient() {
     // Stored documents move to Supabase Storage in a later step; uploads stay in the browser for now.
     return [];
+  },
+  async listConsentsForPatient(patientId) {
+    // A non-uuid id cannot match any row: no query.
+    if (!isUuid(patientId)) return [];
+    const db = await createSupabaseServerClient();
+    // RLS limits rows to the doctor's own practice; newest first (occurred_at desc, id desc, as in SQL).
+    return fetchAll(
+      (from, to) =>
+        db
+          .from("privacy_consents")
+          .select("id, patient_id, appointment_id, event, occurred_at, notice_version, channel, verification")
+          .eq("patient_id", patientId)
+          .order("occurred_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      toPrivacyConsent,
+    );
   },
   async getInvoiceForTransaction(transactionId) {
     const db = await createSupabaseServerClient();
