@@ -10,6 +10,21 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 > conservadora: **un consentimiento por reserva** (`privacy_consent_policy()` = `per_booking`, ADR 005 §3),
 > siempre "sin verificar" hasta T-029. Cambiarla es una migración de una línea. Preguntas completas en
 > `entregas/T-003-arquitecto.md`.
+>
+> **T-031 (diseño en ADR 006, implementación en espera):** (a) si una reserva en línea posterior
+> restablece una revocación hecha en el consultorio, provisional **no, solo un consentimiento en el
+> consultorio** (`privacy_consent_restore_policy()` = `in_clinic`); (b) quién revoca o consiente por un menor
+> o representado y si se registra, provisional **no se registra quién** (el médico anota lo que le piden en
+> persona); (c) si revocar borra los registros anteriores, provisional **no** (`privacy_consent_revocation_erases()`
+> = `false`). Siguen abiertas las preguntas **3** (¿la casilla en línea basta como consentimiento expreso de
+> datos de salud?) y **5** (menores y representantes) de T-003, con sus opciones en el ADR 006 §8. Y: ¿se
+> adelanta la fase A (confianza y revocación), que no depende de 3 ni 5 y desbloquea recibir datos reales?
+> De la revisión de seguridad: (d) qué deja de pasar al revocar y si se puede revocar solo una finalidad,
+> provisional **solo se registra y se muestra** (ADR 006 §10); (e) si acepta lanzar la fase A sabiendo que
+> una revocación no se deshace desde el panel hasta la fase B (mientras tanto, corrección por migración del
+> dueño de la base); (f) si quiere un aviso en el panel cuando otra ficha de la misma persona tiene una
+> revocación vigente (tarea aparte); (g) si se elige 3B, si condiciona solo crear datos clínicos o también
+> leer el expediente. Preguntas completas en `entregas/T-031-arquitecto.md`.
 
 ## Fase 1 · Cerrar la puerta (días 1–30)
 
@@ -70,7 +85,20 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-028 | Captcha de terceros en la reserva pública sobre `HumanCheck` (ADR 004 §6): ADR propio, reserva fuera de `anon` con credencial de servidor, CSP del widget | integraciones | backend-supabase, seguridad, frontend | T-002; cuenta del proveedor y llave de servidor (dueño del producto) | P1 | pendiente |
 | T-029 | Verificación del teléfono por WhatsApp en la reserva sobre `PhoneVerifier` (ADR 004 §6): cita "por verificar" en la base, código con hash, intentos limitados | integraciones | backend-supabase, seguridad, frontend | T-002, T-013 | P1 | pendiente |
 | T-030 | Seguimiento de T-002 (revisión final): `yearsBefore` con 29 de febrero en `booking-input.ts`; comparar también el apellido al reutilizar la ficha del paciente (migración nueva); `invalid_birth_date` de la base al campo; pruebas unitarias de `bookAppointment`; subir Next por el aviso de PostCSS; registrar en el log del servidor `notice_version_invalid` de la reserva (señal de app y base desalineadas, revisión de T-003) | backend-supabase | dominio, qa | T-002 | P2 | pendiente |
-| T-031 | Consentimiento registrado por el médico en el consultorio (canal `in_clinic`) y revocación desde el panel, sobre la tabla de T-003 (ADR 005 §10). Requisito de la revisión de T-003: ADR propio que defina el estado vigente y la purga según el nivel de confianza de cada evento (en consultorio o verificado frente a en línea sin verificar), revisado por seguridad antes de implementar. Bloquea recibir datos reales: el aviso ya promete la revocación | backend-supabase | frontend, seguridad, qa | T-003; alta manual de pacientes; respuesta del dueño a las preguntas 3 y 5 de T-003 | P1 | pendiente |
+| T-031 | Consentimiento registrado por el médico en el consultorio (canal `in_clinic`) y revocación desde el panel, sobre la tabla de T-003 (ADR 005 §10). Requisito de la revisión de T-003: ADR propio que defina el estado vigente y la purga según el nivel de confianza de cada evento (en consultorio o verificado frente a en línea sin verificar), revisado por seguridad antes de implementar. Bloquea recibir datos reales: el aviso ya promete la revocación. **Diseño hecho (ADR 006); implementación espera al dueño.** Plan: `entregas/T-031-arquitecto.md` (fase A: confianza y revocación; fase B: consentimiento en consultorio) | backend-supabase | frontend, seguridad, qa | T-003; T-032 (fase B); respuesta del dueño a las preguntas 3 y 5 de T-003 y a las de T-031 | P1 | pendiente |
+| T-031.1 | Revisión de seguridad del diseño (ADR 006), requisito de T-003. Aprobada con cambios R1 a R9, ya aplicados al ADR y al plan (`entregas/T-031-seguridad.md`) | seguridad | arquitecto | — | P1 | hecha |
+| T-031.2 | Fase A · `privacy.ts`: `consentTrust`, `consentState` (recorrido con resistencia), `currentConsent` sobre él, `purgeableConsents`, desempate del orden, `PRIVACY_CONSENT_RESTORE_POLICY` | dominio | qa | T-031.1; autorización del dueño para la fase A | P1 | pendiente |
+| T-031.3 | Fase A · migración `privacy_consent_trust`: confianza, políticas (restablecer, borrar), `privacy_consent_current`, `privacy_consent_needs_new` y purga según confianza, `privacy_consent_revoke` | backend-supabase | seguridad | T-031.1; autorización del dueño para la fase A | P1 | pendiente |
+| T-031.4 | Fase A · `features/patients/actions.ts` (`revokePrivacyConsent`), demo con una revocación ficticia, etiqueta neutra en la bitácora de la demo | backend-supabase | — | T-031.2, T-031.3 | P1 | pendiente |
+| T-031.5 | Fase A · tarjeta Privacidad: estado vigente con confianza, eventos "sin efecto", botón y confirmación de revocación; etiqueta de actividad | frontend | — | T-031.2, T-031.4 | P1 | pendiente |
+| T-031.6 | Fase A · pruebas (casos A1–A27 del plan: estado vigente, revocación seguida de reserva, purga, RLS, ruta pública sin fugas, `check` nuevos, mismo milisegundo) | qa | backend-supabase, dominio | T-031.3 (T-031.2 y T-031.4 para las unitarias) | P1 | pendiente |
+| T-031.7 | Fase A · revisión de seguridad | seguridad | — | T-031.2 a T-031.6 | P1 | pendiente |
+| T-031.8 | Fase B · migración y action del consentimiento en consultorio (`privacy_consent_record_in_clinic`) con la opción elegida de las preguntas 3 y 5 | backend-supabase | seguridad | Commit de la fase A; T-032; preguntas 3 y 5 (dueño) | P1 | pendiente |
+| T-031.9 | Fase B · botón y confirmación "Registrar consentimiento en consultorio" | frontend | — | T-031.8 | P1 | pendiente |
+| T-031.10 | Fase B · pruebas (casos B1–B9 del plan) | qa | backend-supabase | T-031.8 | P1 | pendiente |
+| T-031.11 | Fase B · revisión de seguridad y ajuste del aviso si las respuestas lo piden | seguridad | — | T-031.8 a T-031.10 | P1 | pendiente |
+| T-031.12 | Docs con el ADR 006 (después de cada commit) | arquitecto | — | T-031.7 / T-031.11 | P2 | pendiente |
+| T-032 | Alta manual de pacientes en el panel (sin plan aún; la necesita la fase B de T-031) | backend-supabase | frontend, seguridad, qa | — | P1 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 
