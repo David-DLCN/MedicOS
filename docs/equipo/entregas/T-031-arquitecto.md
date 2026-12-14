@@ -42,7 +42,7 @@ etiquetas de actividad). No cambié código.
 
 | Objeto | Firma | Permisos | Nota |
 |---|---|---|---|
-| `check` nuevos en `privacy_consents` (R1, R5) | `check (channel <> 'in_clinic' or notice_version <> 'legacy')`, `check (channel <> 'in_clinic' or verification = 'unverified')`, `check (event <> 'revoked' or channel = 'in_clinic')` | — | Las filas actuales los cumplen; quitar el de R5 exige ADR propio |
+| `check` nuevos en `privacy_consents` (R1, R5 y nivel sin solapes) | `check (channel <> 'in_clinic' or notice_version <> 'legacy')`, `check (channel <> 'in_clinic' or verification = 'unverified')`, `check (notice_version <> 'legacy' or verification = 'unverified')`, `check (event <> 'revoked' or channel = 'in_clinic')` | — | Las filas actuales los cumplen; quitar el de R5 exige ADR propio |
 | `public.privacy_consent_trust(p_channel text, p_verification text, p_notice_version text)` | `returns smallint`, `immutable`, `search_path = ''` | sin `execute` para `public`, `anon`, `authenticated`, `service_role` | ADR 006 §1; error `invalid_consent_trust` |
 | `public.privacy_consent_restore_policy()` | `returns text`, `stable` → `'in_clinic'` | igual | `'in_clinic' \| 'verified' \| 'any_booking'` |
 | `public.privacy_consent_revocation_erases()` | `returns boolean`, `stable` → `false` | igual | Solo `false` implementado |
