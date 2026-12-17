@@ -106,6 +106,56 @@ function parseStartsAt(value: string): ISODateTime | null {
   return new Date(time).toISOString();
 }
 
+export type PersonField = "firstName" | "lastName" | "birthDate" | "phone" | "email";
+export type PersonFieldProblem = "missing" | "invalid";
+
+export interface PersonFields {
+  firstName: string; // normalized
+  lastName: string;
+  birthDate: ISODate;
+  phone: string; // E.164
+  email: string; // "" or lowercase
+}
+
+/**
+ * Shared core of the public booking and the manual patient creation (T-032): normalizes and
+ * validates the person's data, without texts (each form words its own messages). `todayIso`: last
+ * allowed birth date; SQL decides again with the clinic's own zone.
+ */
+export function parsePersonFields(
+  raw: Record<string, string>,
+  todayIso: ISODate,
+): { ok: true; value: PersonFields } | { ok: false; problems: Partial<Record<PersonField, PersonFieldProblem>> } {
+  const get = (key: string) => raw[key] ?? "";
+
+  const firstName = normalizePersonName(get("firstName"));
+  const lastName = normalizePersonName(get("lastName"));
+  const birthDate = get("birthDate").trim();
+  const rawPhone = get("phone").trim();
+  const phone = toE164Mx(rawPhone);
+  const email = get("email").trim().toLowerCase();
+
+  const problems: Partial<Record<PersonField, PersonFieldProblem>> = {};
+  if (firstName.length < 2) problems.firstName = "missing";
+  else if (!isValidPersonName(firstName)) problems.firstName = "invalid";
+  if (lastName.length < 2) problems.lastName = "missing";
+  else if (!isValidPersonName(lastName)) problems.lastName = "invalid";
+  if (!isValidBirthDate(birthDate, todayIso)) problems.birthDate = birthDate === "" ? "missing" : "invalid";
+  if (!phone || !isPlausibleMxPhone(phone)) problems.phone = rawPhone === "" ? "missing" : "invalid";
+  if (email && !isValidBookingEmail(email)) problems.email = "invalid";
+  if (Object.keys(problems).length > 0 || !phone) return { ok: false, problems };
+
+  return { ok: true, value: { firstName, lastName, birthDate, phone, email } };
+}
+
+const BOOKING_PERSON_TEXTS: Record<PersonField, Record<PersonFieldProblem, string>> = {
+  firstName: { missing: "Escribe tu nombre.", invalid: "Usa solo letras en tu nombre." },
+  lastName: { missing: "Escribe tus apellidos.", invalid: "Usa solo letras en tus apellidos." },
+  birthDate: { missing: "Revisa tu fecha de nacimiento.", invalid: "Revisa tu fecha de nacimiento." },
+  phone: { missing: "Escribe un celular de 10 dígitos.", invalid: "Escribe un celular de 10 dígitos." },
+  email: { missing: "Ese correo no es válido.", invalid: "Ese correo no es válido." },
+};
+
 /**
  * Reads the raw form (already `FormData` turned into strings). `todayIso`: last allowed birth
  * date (the action passes the UTC day, never earlier than the clinic's; SQL decides with the
@@ -119,24 +169,18 @@ export function parseBookingInput(raw: Record<string, string>, todayIso: ISODate
   const startsAt = parseStartsAt(get("startsAt").trim());
   if (!isValidSlug(slug) || !isUuid(typeId) || startsAt === null) return { ok: false, slot: true };
 
-  const firstName = normalizePersonName(get("firstName"));
-  const lastName = normalizePersonName(get("lastName"));
-  const birthDate = get("birthDate").trim();
-  const phone = toE164Mx(get("phone").trim());
-  const email = get("email").trim().toLowerCase();
-
+  const person = parsePersonFields(raw, todayIso);
   const fields: Partial<Record<BookingField, string>> = {};
-  if (firstName.length < 2) fields.firstName = "Escribe tu nombre.";
-  else if (!isValidPersonName(firstName)) fields.firstName = "Usa solo letras en tu nombre.";
-  if (lastName.length < 2) fields.lastName = "Escribe tus apellidos.";
-  else if (!isValidPersonName(lastName)) fields.lastName = "Usa solo letras en tus apellidos.";
-  if (!isValidBirthDate(birthDate, todayIso)) fields.birthDate = "Revisa tu fecha de nacimiento.";
-  if (!phone || !isPlausibleMxPhone(phone)) fields.phone = "Escribe un celular de 10 dígitos.";
-  if (email && !isValidBookingEmail(email)) fields.email = "Ese correo no es válido.";
+  if (!person.ok) {
+    for (const [field, problem] of Object.entries(person.problems) as [PersonField, PersonFieldProblem][]) {
+      fields[field] = BOOKING_PERSON_TEXTS[field][problem];
+    }
+  }
   if (get("consent") !== "on") fields.consent = "Necesitamos tu autorización para agendar.";
-  if (Object.keys(fields).length > 0 || !phone) return { ok: false, fields };
+  if (!person.ok || Object.keys(fields).length > 0) return { ok: false, fields };
 
   const stamp = get("stamp").trim().slice(0, MAX_STAMP_LENGTH);
+  const { firstName, lastName, birthDate, phone, email } = person.value;
   return { ok: true, value: { slug, typeId, startsAt, firstName, lastName, birthDate, phone, email, stamp } };
 }
 

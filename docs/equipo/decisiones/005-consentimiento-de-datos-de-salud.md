@@ -16,7 +16,8 @@ ADR 002 (entidad nueva en la bitácora) y el ADR 004 (firma de `book_appointment
 - El ADR 004 §8 fija que una reserva sin verificar **no modifica** la ficha de un paciente existente.
 - `book_appointment` se puede llamar directo con la llave pública (ADR 004): toda regla del consentimiento
   debe hacerse cumplir **en la base**.
-- No existe todavía un alta manual de pacientes en el panel; solo la carga de datos de ejemplo.
+- El alta manual de pacientes en el panel (`/patients/new`, T-032) ya existe, pero **no registra
+  consentimiento**; el canal `in_clinic` espera a la fase B de T-031. Antes solo había datos de ejemplo.
 - Preguntas legales **abiertas** (las revisa el dueño del producto con su abogado; este documento no es
   asesoría legal):
   1. Si un paciente existente vuelve a reservar, ¿basta su consentimiento anterior o cada reserva registra
@@ -228,8 +229,8 @@ nuevo, no debe aparecer como "consentimiento registrado hoy"):
 
 - **Entra en T-003:** lo de este documento con el canal `online_booking`.
 - **Fuera (T-031):** consentimiento registrado por el médico en el consultorio (`in_clinic`, con
-  `recorded_by`) y revocación (`revoked`) desde el panel. Necesita el alta manual de pacientes (no existe) y
-  la respuesta a las preguntas 3 y 5. La tabla ya los admite: no hará falta cambiar el esquema.
+  `recorded_by`) y revocación (`revoked`) desde el panel. Necesita la respuesta a las preguntas 3 y 5 (el alta
+  manual ya existe desde T-032, sin consentimiento). La tabla ya los admite: no hará falta cambiar el esquema.
 - **Fuera (T-029):** `verified`.
 
 ## Riesgos aceptados

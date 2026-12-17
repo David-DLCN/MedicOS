@@ -25,6 +25,7 @@ import {
 } from "./mappers";
 import { rateLimitSeconds } from "./rate-limit";
 import { isUuid } from "@/lib/data/ids";
+import { MAX_DUPLICATE_CANDIDATES, createPatientErrorFields } from "@/lib/domain/patient-input";
 
 /** PostgREST returns at most 1 000 rows per request: page through everything. */
 const PAGE = 1000;
@@ -232,6 +233,47 @@ export const supabaseSource: DataSource = {
     const { error } = await db.rpc("record_view", { p_entity: entity, p_id: id });
     // Fail closed: no detail screen without its log line.
     if (error) throw new Error(`record_view failed: ${error.message}`);
+  },
+  async createPatient(input, acknowledged) {
+    // Only well-formed ids reach the uuid[] cast; RLS makes any id of another practice inert.
+    // Same cap as create_patient (too_many_acknowledged above 20).
+    const confirmed = [...new Set(acknowledged.filter(isUuid))].slice(0, MAX_DUPLICATE_CANDIDATES);
+    const db = await createSupabaseServerClient();
+    // Never a consent parameter: the record is created "without consent recorded" (ADR 006).
+    const { data, error } = await db.rpc("create_patient", {
+      p_first_name: input.firstName,
+      p_last_name: input.lastName,
+      p_date_of_birth: input.birthDate,
+      p_phone: input.phone,
+      p_email: input.email,
+      p_acknowledged: confirmed,
+    });
+    if (error) {
+      const fields = createPatientErrorFields(error.message);
+      if (fields) return { status: "invalid", fields };
+      // Only the code: never the patient's data.
+      throw new Error(
+        error.message === "not_allowed" || error.message === "too_many_acknowledged"
+          ? error.message
+          : `create_patient failed: ${error.code ?? "unknown"}`,
+      );
+    }
+    const rows = (data ?? []) as Row[];
+    const created = rows.find((row) => row.outcome === "created");
+    if (created && typeof created.patient_id === "string") return { status: "created", patientId: created.patient_id };
+    const duplicates = rows.filter((row) => row.outcome === "duplicate");
+    if (duplicates.length > 0 && duplicates.length === rows.length) {
+      return {
+        status: "duplicate",
+        candidates: duplicates.map((row) => ({
+          id: row.patient_id,
+          firstName: row.first_name,
+          lastName: row.last_name,
+          createdAt: new Date(row.created_at).toISOString(),
+        })),
+      };
+    }
+    throw new Error("create_patient returned no outcome");
   },
   async getSelfInvoiceView(token): Promise<PublicLinkResult<SelfInvoiceView>> {
     if (!isUuid(token)) return { status: "not_found" };

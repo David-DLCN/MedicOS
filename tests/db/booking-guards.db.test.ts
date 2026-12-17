@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { availableDays, slotStep } from "../../src/lib/domain/availability";
 import type { TimeZone } from "../../src/lib/domain/time-zones";
 import { parseBookingInput } from "../../src/lib/domain/booking-input";
+import { celularesInvalidos, celularesValidos, correosInvalidos, correosValidos, nombresInvalidos, nombresValidos } from "../fixtures/person-input-cases";
 import { A, B, as, asAnon, asOwner, bookingArgs, closePool, dbAvailable, errorOf, futureWednesday, widenBookingHorizon, type Session } from "./helpers";
 
 afterAll(closePool);
@@ -349,20 +350,6 @@ describe.skipIf(!dbAvailable())("Secreto y HMAC de la marca", () => {
 });
 
 describe.skipIf(!dbAvailable())("Validación estricta de datos (misma tabla que el dominio)", () => {
-  const nombresValidos: [string, string][] = [
-    ["María José", "María José"],
-    ["O'Connor", "O'Connor"],
-    ["O’Connor", "O’Connor"],
-    ["De la Garza-Ruiz", "De la Garza-Ruiz"],
-    ["Ma. Guadalupe", "Ma. Guadalupe"],
-    ["Núñez", "Núñez"],
-    ["  Ana   Sofía ", "Ana Sofía"],
-    ["José", "José"], // e + acento combinado se guarda como una sola letra (NFC)
-    ["x".repeat(80), "x".repeat(80)],
-    ["Ab", "Ab"],
-  ];
-  const nombresInvalidos = ["Ana2", "<b>Ana", "ana@x", "a/b", "Ana\nLópez", "A", "x".repeat(81), "   ", "", "-Ana", ".Ana", "'Ana", "李雷", "Ana😀", "Ana\tLópez", "Ana_López", "Ana×"];
-
   it.each(nombresValidos)("el nombre %j se acepta y se guarda como %j", (entrada, guardado) =>
     visitante(async (s) => {
       expect(codigo(await reservar(s, { first: entrada }))).toBe("ok");
@@ -384,8 +371,6 @@ describe.skipIf(!dbAvailable())("Validación estricta de datos (misma tabla que 
       expect((await paciente(s, "+526641234567"))[0].last_name).toBe("De la Garza");
     }));
 
-  const celularesValidos = ["+528112345678", "+526641234567", "+521234567890"];
-  const celularesInvalidos = ["+520123456789", "+521111111111", "+52812345678", "+5281123456789", "8112345678", "+51811234567", "", "+52 8112345678", "+52811234567a"];
 
   it.each(celularesValidos)("el celular %s se acepta", (phone) =>
     visitante(async (s) => {
@@ -401,19 +386,6 @@ describe.skipIf(!dbAvailable())("Validación estricta de datos (misma tabla que 
     visitante(async (s) => {
       expect(codigo(await reservar(s, { phone: null }))).toBe("invalid_phone");
     }));
-
-  const correosValidos = ["ana@example.com", "a.b+c_d%e-f@mail.example.mx", `${"a".repeat(64)}@example.com`, ""];
-  const correosInvalidos = [
-    `${"a".repeat(65)}@example.com`,
-    "ana@example",
-    "ana @example.com",
-    "ana@@example.com",
-    "@example.com",
-    "ana@example..com",
-    `${"a".repeat(64)}@${"b".repeat(60)}.${"b".repeat(60)}.${"b".repeat(60)}.${"b".repeat(60)}.com`, // más de 254
-    "ana@exa mple.com",
-    "ana@exámple.com",
-  ];
 
   it.each(correosValidos)("el correo %j se acepta", (email) =>
     visitante(async (s) => {

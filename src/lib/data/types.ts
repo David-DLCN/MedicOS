@@ -11,6 +11,7 @@ import type {
   ID,
   Integration,
   Invoice,
+  ISODateTime,
   Money,
   Patient,
   PatientDocument,
@@ -21,6 +22,8 @@ import type { BookingView, BusyInterval, PublicDoctor, PublicDoctorSummary } fro
 import type { TimeZone } from "@/lib/domain/time-zones";
 import type { ActivityPage, ActivityQuery, ViewableEntity } from "@/lib/domain/activity";
 import type { PrivacyConsent } from "@/lib/domain/privacy";
+import type { PersonField } from "@/lib/domain/booking-input";
+import type { NewPatientInput } from "@/lib/domain/patient-input";
 
 export interface DateRange {
   from: Date;
@@ -62,6 +65,23 @@ export type PublicLinkResult<T> =
   | { status: "not_found" }
   | { status: "rate_limited"; retryAfterSeconds: number };
 
+/** An existing record of the same practice that looks like the patient being created (T-032). */
+export interface DuplicateCandidate {
+  id: ID;
+  firstName: string;
+  lastName: string;
+  createdAt: ISODateTime;
+}
+
+/** Outcome of a manual patient creation (T-032). */
+export type CreatePatientResult =
+  | { status: "created"; patientId: ID }
+  | { status: "duplicate"; candidates: DuplicateCandidate[] }
+  /** The database rejected a field (e.g. a birth date after today in the clinic's time zone). */
+  | { status: "invalid"; fields: Partial<Record<PersonField, string>> }
+  /** Demo: valid and confirmed, but nothing is stored. */
+  | { status: "not_saved" };
+
 export interface DataSource {
   /** Null when the signed-in user has not set up a practice yet (live mode). */
   getPracticeContext(): Promise<PracticeContext | null>;
@@ -89,6 +109,11 @@ export interface DataSource {
    * cannot be recorded it throws, so the page is not shown without a log line.
    */
   recordView(entity: ViewableEntity, id: ID): Promise<void>;
+  /**
+   * Manual patient creation (T-032). Validates again, warns about probable duplicates of the
+   * practice (unless every one is in `acknowledged`) and creates. Never records consent.
+   */
+  createPatient(input: NewPatientInput, acknowledged: readonly ID[]): Promise<CreatePatientResult>;
 
   // Patient-facing (no login). Only public data; the database decides what is visible.
   listPublicDoctors(filters: DirectoryFilters): Promise<PublicDoctorSummary[]>;

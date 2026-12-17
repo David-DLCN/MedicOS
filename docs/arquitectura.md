@@ -9,6 +9,7 @@ alternativas están en [`docs/equipo/decisiones/`](equipo/decisiones).
 |---|---|---|
 | `/dashboard`, `/appointments`, `/patients`, `/finance`, `/settings` | `(doctor)` | Las 5 secciones del menú del médico (`src/components/layout/nav-items.ts`) |
 | `/appointments/[appointmentId]`, `/patients/[patientId]` | `(doctor)` | Detalle de cita y ficha del paciente (registran lectura) |
+| `/patients/new` | `(doctor)` | Alta manual de paciente (T-032; no registra consentimiento) |
 | `/finance/close` | `(doctor)` | Cierre de caja diario |
 | `/settings/{profile,consultations,website,integrations,activity}` | `(doctor)` | Pestañas de Ajustes; `activity` es la bitácora |
 | `/` y `/medicos` | `(public)` | Directorio de médicos publicados |
@@ -66,6 +67,28 @@ directo a la API, así que los controles que importan viven **dentro** de la fun
   genérico.
 - **Punto de extensión:** `src/lib/integrations/booking-guards.ts` (captcha y verificación del teléfono,
   hoy no-op; T-028 y T-029).
+
+## Alta manual de pacientes (T-032)
+
+Plan en [`equipo/entregas/T-032-arquitecto.md`](equipo/entregas/T-032-arquitecto.md); migración
+`20261211000000_manual_patient_creation`.
+
+- **Función:** `create_patient` es `security invoker`: corre con los permisos del médico, así que la RLS
+  de `patients` limita la búsqueda de duplicados y el alta a su consultorio. Lo ajeno no se ve ni se devuelve.
+- **Validación:** `parsePersonFields` (`src/lib/domain/booking-input.ts`) es el núcleo común con la reserva.
+  En SQL, `person_input_error` y `person_name_normalize` repiten las mismas reglas (dos copias hasta T-030,
+  atadas por un juego de casos compartido).
+- **Duplicado probable:** misma ficha del mismo consultorio con la misma fecha de nacimiento y los mismos 10
+  dígitos de celular (sin mirar el nombre). Sin confirmación no crea: devuelve las coincidencias (tope 20).
+  El médico confirma por id y la base crea solo si todas las coincidencias actuales estaban confirmadas. Es
+  un aviso, no un error: gemelos o familias pueden compartir celular y fecha.
+- **Candado:** el mismo `pg_advisory_xact_lock` por médico que usa la reserva.
+- **Bitácora:** la del trigger de `patients` (ADR 002): `create`, origen `app`. El aviso no escribe nada.
+- **Consentimiento:** el alta **no registra consentimiento**. `create_patient` no tiene parámetro para ello y
+  `authenticated` no puede escribir en `privacy_consents`; la ficha nueva dice "sin consentimiento registrado".
+  La fase B de T-031 lo conecta después (tarjeta Privacidad) sin cambiar el alta; sigue esperando las
+  preguntas 3 y 5 del ADR 005.
+- **Demo:** `createPatient` avisa duplicados contra los pacientes ficticios y nunca guarda.
 
 ## Consentimiento de datos de salud
 
@@ -145,7 +168,7 @@ precarga de enlaces ejecute páginas de detalle: en ese caso, `prefetch={false}`
 - **Agenda:** día y semana, recordatorios simulados por WhatsApp (`src/lib/domain/reminders.ts`),
   importación de calendarios `.ics` como tiempo ocupado (`src/lib/calendar/ics.ts`). Plan con
   Doctoralia: [`docs/integraciones/doctoralia.md`](integraciones/doctoralia.md).
-- **Pacientes:** listado con filtros y ficha con carpeta de documentos. Los archivos se guardan **solo
+- **Pacientes:** listado con filtros, alta manual (`/patients/new`, T-032) y ficha con carpeta de documentos. Los archivos se guardan **solo
   en el navegador** (IndexedDB, `src/features/documents/document-store.ts`) hasta T-014.
 - **Finanzas:** resumen por periodo, pendientes, cierre de caja (`src/lib/domain/cash-close.ts`) y
   recibos de honorarios (`src/lib/domain/receipts.ts`).

@@ -20,6 +20,7 @@ import {
   recordView,
 } from "@/lib/data/repository";
 import { PatientDocuments } from "@/features/documents/patient-documents";
+import { currentConsent } from "@/lib/domain/privacy";
 import { PrivacyConsentsCard } from "@/features/patients/privacy-consents-card";
 import { ageOn } from "@/lib/domain/dates";
 import { indexById, patientName } from "@/lib/domain/lookup";
@@ -28,6 +29,7 @@ import { canIssueReceipt, receiptDocument, receiptHref } from "@/lib/domain/rece
 import { capitalize, formatAmount, formatDate, formatMoney, formatNumber, formatTime, formatCalendarDate } from "@/lib/format";
 
 type Params = Promise<{ patientId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // Título genérico: el nombre del paciente solo se muestra tras registrar la lectura en la bitácora.
 export const metadata: Metadata = { title: "Paciente" };
@@ -42,8 +44,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-export default async function PatientProfilePage({ params }: { params: Params }) {
+export default async function PatientProfilePage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { patientId } = await params;
+  const justCreated = (await searchParams).nueva === "1";
   const patient = await getPatient(patientId);
   if (!patient) notFound();
   await recordView("patient", patient.id);
@@ -74,6 +77,17 @@ export default async function PatientProfilePage({ params }: { params: Params })
 
   return (
     <>
+      {justCreated ? (
+        <p role="status" className="mb-4 rounded-lg border border-info-border bg-info-soft px-3 py-2 text-sm text-info">
+          Ficha creada.
+          {currentConsent(consents) ? null : (
+            <>
+              {" "}
+              <strong className="font-semibold">Sin consentimiento de privacidad registrado.</strong>
+            </>
+          )}
+        </p>
+      ) : null}
       <Link
         href="/patients"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground"

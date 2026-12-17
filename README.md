@@ -87,6 +87,7 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261208000000_link_rate_limit` | Límite por enlace en `booking_view`, `self_invoice_context` y `cancel_booking` ([ADR 003](docs/equipo/decisiones/003-limites-de-frecuencia.md)); ventana de duplicados de los enlaces en la bitácora a 60 min |
 | `20261209000000_booking_abuse_guards` | Reserva en línea contra abuso ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)): marca del formulario, validación estricta, rejilla de horarios y topes por médico y por contacto; `book_appointment` pasa a 10 parámetros |
 | `20261210000000_privacy_consents` | Consentimiento como eventos ([ADR 005](docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md)): `privacy_notice_versions`, `privacy_consents` de solo agregar con RLS, política `per_booking` (provisional), entidad `consent` en la bitácora, eventos `legacy` desde `patients.privacy_consent_at` (columna borrada), purga a 5 años; `book_appointment` pasa a 11 parámetros |
+| `20261211000000_manual_patient_creation` | Alta manual de pacientes (T-032): `create_patient` con `security invoker` y la RLS de `patients`, validación compartida y aviso de duplicado probable; no registra consentimiento. Solo agrega funciones |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.
@@ -95,7 +96,7 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
   `link_rate_limit` va **después** de `access_log` y en el **mismo despliegue** que el código de T-026
   (cambia lo que devuelven las funciones de los enlaces públicos). `booking_abuse_guards` va en el
   **mismo despliegue** que el código de T-002 (cambia la firma de `book_appointment`). Igual
-  `privacy_consents` con el código de T-003 (11 parámetros y versión del aviso).
+  `privacy_consents` con el código de T-003 (11 parámetros y versión del aviso). `manual_patient_creation` va **después** de `privacy_consents`, en el **mismo despliegue** que el código de T-032 o **antes**, nunca después: sin ella, el botón de alta manual falla con error genérico.
 - **`pg_cron`:** actívalo en Database › Extensions y programa las purgas con los comandos de las notas de
   [T-009](docs/equipo/entregas/T-009-backend-supabase.md) (bitácora) y
   [T-003](docs/equipo/entregas/T-003-backend-supabase.md) (consentimientos). No hay prisa: nada vence

@@ -10,11 +10,20 @@ import { cache } from "react";
 import { DEMO_NOW, IS_LIVE } from "@/lib/config";
 import type { ID } from "@/lib/domain/types";
 import type { ActivityQuery, ViewableEntity } from "@/lib/domain/activity";
+import type { NewPatientInput } from "@/lib/domain/patient-input";
 import { mockSource } from "./mock/source";
 import { supabaseSource } from "./supabase/source";
 import type { DataSource, DateRange, DirectoryFilters, PracticeContext } from "./types";
 
-export type { DateRange, DirectoryFilters, PracticeContext, PublicLinkResult, SelfInvoiceView } from "./types";
+export type {
+  CreatePatientResult,
+  DateRange,
+  DirectoryFilters,
+  DuplicateCandidate,
+  PracticeContext,
+  PublicLinkResult,
+  SelfInvoiceView,
+} from "./types";
 export type {
   ActivityEntry,
   ActivityKind,
@@ -72,6 +81,13 @@ export const listActivity = (query: ActivityQuery) => source.listActivity(query)
 export const recordView: (entity: ViewableEntity, id: ID) => Promise<void> = cache(
   (entity: ViewableEntity, id: ID) => source.recordView(entity, id),
 );
+
+/**
+ * Manual patient creation (T-032): warns about probable duplicates of the practice, then creates.
+ * Never records privacy consent. Not memoized: it writes.
+ */
+export const createPatient = (input: NewPatientInput, acknowledged: readonly ID[]) =>
+  source.createPatient(input, acknowledged);
 
 // Patient-facing (public) data.
 export const listPublicDoctors = (filters: DirectoryFilters = {}) => source.listPublicDoctors(filters);

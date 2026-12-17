@@ -27,8 +27,8 @@ del ADR 002 sin cambiar su esquema.
 - La ficha `/patients/[id]` muestra la tarjeta **Privacidad** (`features/patients/privacy-consents-card.tsx`)
   con estado vigente e historial. Las escrituras del panel son server actions (`features/*/actions.ts`) que
   usan el cliente de Supabase con la sesión del médico; en la demo devuelven un aviso y no guardan.
-- No existe alta manual de pacientes: hoy solo hay fichas creadas por la reserva en línea o por los datos
-  de ejemplo.
+- El alta manual de pacientes ya existe (T-032, `/patients/new`), pero **no registra consentimiento**: las
+  fichas nuevas quedan sin consentimiento hasta la fase B.
 - Siguen abiertas las preguntas 3 (¿la casilla en línea basta como consentimiento expreso para datos de
   salud?) y 5 (menores y representantes) del ADR 005.
 
@@ -282,7 +282,8 @@ public.privacy_consent_record_in_clinic(p_patient uuid, p_notice_version text) r
   - `booking_view`, `cancel_booking`, el `.ics` y `self_invoice_context` no leen `privacy_consents`.
   - Las funciones de estado, confianza y política no son ejecutables por `anon`; las de §4 y §5, solo por
     `authenticated` y solo sobre pacientes de su consultorio.
-- Depende del **alta manual de pacientes** para quien nunca reservó en línea (T-032).
+- Depende del **alta manual de pacientes** para quien nunca reservó en línea (T-032, ya hecha; el alta no
+  registra consentimiento).
 
 ### 6. Purga según confianza
 
@@ -379,8 +380,8 @@ parámetro con valor por defecto, salvo lo que se indica para 5B y la regla de l
 - **Fase A · Confianza y revocación:** §1 a §4, §6 y la parte de revocación de §7. No depende del alta
   manual ni de la pregunta 3. La pregunta 5 solo agregaría columnas después (lo previo quedaría
   `unspecified`). Es lo que **desbloquea recibir datos reales**.
-- **Fase B · Consentimiento en consultorio:** §5 y su parte de §7. Depende del alta manual (T-032) y de las
-  respuestas 3 y 5.
+- **Fase B · Consentimiento en consultorio:** §5 y su parte de §7. Depende del alta manual (T-032, ya hecha) y de las
+  respuestas 3 y 5, que siguen abiertas.
 - **Fuera:** `verified` (T-029); si un consentimiento de una versión anterior del aviso sigue valiendo tras
   publicar una nueva (hoy el estado no mira la versión, salvo `reuse_previous` en la reserva); qué pasa con
   los eventos al cerrar una cuenta (T-025).

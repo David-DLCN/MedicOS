@@ -3,6 +3,7 @@ import type { DataSource, DateRange, PublicLinkResult, SelfInvoiceView } from "@
 import type { Invoice, PatientDocument } from "@/lib/domain/types";
 import { sortConsents, type PrivacyConsent } from "@/lib/domain/privacy";
 import { queryActivity, type ActivityEntry } from "@/lib/domain/activity";
+import { probableDuplicates } from "@/lib/domain/patient-input";
 import { generateSampleActivity } from "./activity";
 import { generateSampleConsents } from "./consents";
 import { generateSampleDocuments } from "./documents";
@@ -100,6 +101,18 @@ export const mockSource: DataSource = {
   },
   async recordView() {
     // The demo log is fixed: opening a screen does not add lines.
+  },
+  async createPatient(input, acknowledged) {
+    // Real duplicate check against the fictional patients; nothing is stored (shared demo server).
+    const confirmed = new Set(acknowledged);
+    const matches = probableDuplicates(data().patients, input);
+    if (matches.some((patient) => !confirmed.has(patient.id))) {
+      return {
+        status: "duplicate",
+        candidates: matches.map(({ id, firstName, lastName, createdAt }) => ({ id, firstName, lastName, createdAt })),
+      };
+    }
+    return { status: "not_saved" };
   },
   // Public links: the demo never rate-limits (there is no database to protect).
   async getSelfInvoiceView(token): Promise<PublicLinkResult<SelfInvoiceView>> {

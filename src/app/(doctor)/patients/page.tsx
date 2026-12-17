@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SearchX } from "lucide-react";
+import { SearchX, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +25,11 @@ export default async function PatientsPage({ searchParams }: { searchParams: Sea
     <>
       <PageHeader
         title="Pacientes"
+        actions={
+          <ButtonLink href="/patients/new">
+            <UserPlus className="size-4" aria-hidden /> Nuevo paciente
+          </ButtonLink>
+        }
         description={`${formatNumber(data.counts.all)} pacientes · ${formatNumber(data.counts.active)} activos en los últimos ${ACTIVE_WINDOW_DAYS} días · ${formatNumber(data.withUpcoming)} con cita próxima.`}
       />
 
