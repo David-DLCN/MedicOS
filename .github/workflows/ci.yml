@@ -44,3 +44,22 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Punta a punta de la reserva pública (T-010) sobre el build anterior, modo demo.
+      # La versión de Playwright está fija en package.json; Chromium se instala con sus dependencias.
+      - name: Punta a punta (Playwright)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+        env:
+          CI: "true"
+
+      # Solo datos ficticios en el reporte. Acción fijada por SHA (v4.6.2).
+      - name: Subir reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

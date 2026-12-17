@@ -26,9 +26,24 @@ const AFTERNOONS: WeeklySchedule = {
   "6": [["10:00", "14:00"]],
 };
 
+/**
+ * Deterministic, valid uuid (v4 shape) from a text key. The public booking form validates the type
+ * id as a uuid (like the real database), so the demo ids must have that shape too.
+ */
+export function demoUuid(key: string): string {
+  let hex = "";
+  for (let round = 0; hex.length < 32; round += 1) {
+    let hash = 2166136261 ^ round;
+    for (const char of `${round}:${key}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+    hex += hash.toString(16).padStart(8, "0");
+  }
+  const h = `${hex.slice(0, 12)}4${hex.slice(13, 16)}${"89ab"[parseInt(hex[16] ?? "0", 16) % 4]}${hex.slice(17, 32)}`;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
 function types(slug: string, list: [string, number, number, "in_person" | "video"][]) {
   return list.map(([name, durationMinutes, pesos, modality], index) => ({
-    id: `${slug}-t${index + 1}`,
+    id: demoUuid(`${slug}-t${index + 1}`),
     name,
     durationMinutes,
     price: { amount: pesos * 100, currency },
@@ -50,7 +65,7 @@ const main: PublicDoctor = {
   horizonDays: doctor.website.horizonDays,
   consultationTypes: consultationTypes
     .filter((type) => type.active !== false)
-    .map(({ id, name, durationMinutes, price, modality }) => ({ id, name, durationMinutes, price, modality })),
+    .map(({ id, name, durationMinutes, price, modality }) => ({ id: demoUuid(`${doctor.website.slug}-${id}`), name, durationMinutes, price, modality })),
 };
 
 function other(

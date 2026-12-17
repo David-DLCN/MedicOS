@@ -67,7 +67,13 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-009.5 | Pruebas de la bitácora (`test:db`, dominio y demo) | qa | backend-supabase | T-009.1, T-009.2 (T-009.3 para la demo) | P0 | hecha |
 | T-009.6 | Revisión de seguridad de T-009 y frase en el aviso de privacidad | seguridad | — | T-009.1 a T-009.5 | P0 | hecha |
 | T-009.7 | README y docs con la bitácora (después del commit) | arquitecto | — | T-009.6 | P1 | hecha |
-| T-010 | Prueba de punta a punta del flujo de reserva con Playwright; que falle ante cualquier violación de CSP | qa | frontend | T-004 | P1 | pendiente |
+| T-010 | Prueba de punta a punta del flujo de reserva con Playwright; que falle ante cualquier violación de CSP. Plan: `entregas/T-010-arquitecto.md` | qa | frontend | T-004 | P1 | hecha |
+| T-010.1 | `@playwright/test` 1.63.0, `playwright.config.ts` (escritorio y 390 px, servidor de producción en modo demo), detector de CSP en `e2e/fixtures.ts`, script `test:e2e` | qa | — | — | P1 | hecha |
+| T-010.2 | `e2e/booking.spec.ts` (flujo feliz, campo trampa, datos inválidos, aviso sin marcar, sin scroll horizontal) y `e2e/csp.spec.ts` (nonce, canario) | qa | — | T-010.1 | P1 | hecha |
+| T-010.3 | Ajustes de UI para selectores por rol (no hizo falta) | frontend | — | — | P1 | hecha |
+| T-010.4 | Paso de Playwright en CI con reporte como artefacto si falla | qa | — | T-010.2 | P1 | hecha |
+| T-010.5 | Revisión de seguridad (aprobada con cambios, aplicados) y revisión final | seguridad | revisor | T-010.4 | P1 | hecha |
+| T-010.6 | Error encontrado por T-010: la reserva demo no avanzaba (ids de tipos de consulta no uuid); ids uuid deterministas en `mock/directory.ts` | backend-supabase | qa | — | P1 | hecha |
 | T-011 | Actualizar `README.md` a la arquitectura actual (detalle en `docs/arquitectura.md`) | arquitecto | — | — | P1 | hecha |
 | T-021 | Limitar las columnas que el médico puede editar en `doctors` y `clinics` (permisos por columna y `with check` explícito); cubrirlo en T-005 | backend-supabase | seguridad, qa | — | P0 | hecha |
 | T-022 | Pruebas de `buildSampleRows`, `toTimeZone`/`toPublicClinic` (mappers) y `formatDate`/`formatTime` con zona; usar `isUuid` en `activity-params.ts` y mover un comentario en `booking/actions.ts` (revisión de T-026) | qa | backend-supabase | — | P1 | pendiente |
@@ -99,6 +105,7 @@ El agente que toma una tarea cambia su estado aquí; el líder técnico la marca
 | T-031.11 | Fase B · revisión de seguridad y ajuste del aviso si las respuestas lo piden | seguridad | — | T-031.8 a T-031.10 | P1 | pendiente |
 | T-031.12 | Docs con el ADR 006 (después de cada commit) | arquitecto | — | T-031.7 / T-031.11 | P2 | pendiente |
 | T-032 | Alta manual de pacientes en el panel (sin plan aún; la necesita la fase B de T-031) | backend-supabase | frontend, seguridad, qa | — | P1 | pendiente |
+| T-033 | Punta a punta de la reserva **en vivo** con Supabase local: versión del aviso desactualizada ("Actualizar y reintentar"), marca expirada, envío demasiado rápido y límites de frecuencia; más una prueba unitaria de que todos los ids demo del directorio son uuid únicos. **Requisito antes de abrir la reserva a pacientes reales** (revisión de seguridad de T-010) | qa | backend-supabase, seguridad | T-010 | P2 | pendiente |
 
 ## Fase 2 · Piloto con 10 médicos (días 31–60)
 

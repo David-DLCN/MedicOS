@@ -117,6 +117,8 @@ npm run dev             # http://localhost:3000 (demo si no hay variables)
 npm test                # unitarias (Vitest), sin base de datos
 npm run test:coverage   # cobertura de src/lib/domain
 npm run test:db         # RLS y migraciones contra un Postgres 16 temporal
+npm run test:e2e        # punta a punta con Playwright (compila y usa la demo; falla ante violaciones de CSP).
+                        # La primera vez: npx playwright install chromium
 npx tsc --noEmit        # tipos
 npm run lint            # ESLint
 npm run build           # build de producción
