@@ -47,3 +47,6 @@ conservadoras, activas mientras no responda:
 - Siguen abiertas las preguntas 3 y 5 de T-003 (bloquean la fase B).
 
 **Pendiente:** fase B (T-031.8 a T-031.11), T-031.12 (docs del arquitecto tras este commit), T-035.
+
+**Integración:** commit `df49ac5` en `main` (avance rápido), CI en verde. GitHub rechazó borrar la rama
+remota `claude/backend-supabase-t031a` desde esta sesión: queda para borrarla a mano.
