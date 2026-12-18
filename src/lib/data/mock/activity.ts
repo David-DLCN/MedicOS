@@ -10,6 +10,8 @@
  * Each online booking with a sample consent event (mock/consents.ts) gets a
  * `create consent` line with origin `public_booking`, at the consent's instant,
  * right after the appointment line (as `book_appointment` does, ADR 005).
+ * Each in-clinic event (the demo's revocation) gets a `create consent` line
+ * with origin `app`, as `privacy_consent_revoke` does (ADR 006 §4).
  */
 import { DEMO_NOW } from "@/lib/config";
 import type { ActivityAction, ActivityEntity, ActivityEntry, ActivityOrigin } from "@/lib/domain/activity";
@@ -149,6 +151,12 @@ export function generateSampleActivity(dataset: ActivityDataset, seed = 20261113
     const base = { patientId: invoice.patientId };
     add({ ...base, at: issuedAt + random.int(1, 5) * MINUTE, action: "view", entity: "transaction", entityId: txn.id, origin: "invoice_link" });
     add({ ...base, at: issuedAt + random.int(6, 15) * MINUTE, action: "create", entity: "invoice", entityId: invoice.id, origin: "app" });
+  }
+
+  // Consent recorded in the clinic from the panel (no random draw: the rest of the log is unchanged).
+  for (const consent of dataset.consents ?? []) {
+    if (consent.channel !== "in_clinic") continue;
+    add({ patientId: consent.patientId, at: Date.parse(consent.occurredAt), action: "create", entity: "consent", entityId: consent.id, origin: "app" });
   }
 
   const kept = drafts

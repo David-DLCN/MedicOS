@@ -129,9 +129,23 @@ describe("bitácora de ejemplo: consentimientos", () => {
     const lineas = bitacora.filter((e) => e.entity === "consent");
     // La bitácora de ejemplo se recorta a las líneas más recientes: cada línea es de un consentimiento con cita.
     const conCita = new Set(consents.filter((c) => c.appointmentId !== null).map((c) => c.id));
-    expect(lineas.length).toBeGreaterThan(0);
-    for (const e of lineas) expect(conCita.has(e.entityId), e.entityId).toBe(true);
-    for (const e of lineas) expect(e).toMatchObject({ action: "create", origin: "public_booking" });
+    const enLinea = lineas.filter((e) => conCita.has(e.entityId));
+    expect(enLinea.length).toBeGreaterThan(0);
+    for (const e of enLinea) expect(e).toMatchObject({ action: "create", origin: "public_booking" });
+  });
+
+  it("un consentimiento en consultorio (la revocación de ejemplo) deja una línea create consent con origen app", () => {
+    const enConsultorio = new Map(consents.filter((c) => c.channel === "in_clinic").map((c) => [c.id, c]));
+    const lineas = bitacora.filter((e) => e.entity === "consent" && enConsultorio.has(e.entityId));
+    for (const e of lineas) {
+      expect(e).toMatchObject({ action: "create", origin: "app", patientId: enConsultorio.get(e.entityId)!.patientId });
+      expect(e.occurredAt).toBe(enConsultorio.get(e.entityId)!.occurredAt);
+    }
+    // Toda línea de consentimiento es de una reserva en línea o de un evento en consultorio.
+    const conCita = new Set(consents.filter((c) => c.appointmentId !== null).map((c) => c.id));
+    for (const e of bitacora.filter((l) => l.entity === "consent")) {
+      expect(conCita.has(e.entityId) || enConsultorio.has(e.entityId), e.entityId).toBe(true);
+    }
   });
 
   it("los consentimientos legacy (de la migración) no dejan línea en la bitácora", () => {

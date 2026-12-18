@@ -2,9 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { IS_LIVE } from "@/lib/config";
+import { isUuid } from "@/lib/data/ids";
 import { createPatient, getNow, type DuplicateCandidate } from "@/lib/data/repository";
 import type { PersonField } from "@/lib/domain/booking-input";
 import { MAX_DUPLICATE_CANDIDATES, parseNewPatientInput } from "@/lib/domain/patient-input";
+import { PRIVACY_NOTICE_VERSION } from "@/lib/domain/privacy";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface NewPatientFormState {
   error?: string;
@@ -87,4 +91,64 @@ export async function createPatientAction(_: NewPatientFormState, form: FormData
   // T-031 fase B: si el dueño pide registrar el consentimiento en consultorio al crear la ficha, va aquí (llamada aparte, nunca en create_patient).
   revalidatePath("/patients");
   redirect(`/patients/${patientId}?nueva=1`);
+}
+
+// ---------------------------------------------------------------------------
+// Privacy consent from the panel (ADR 006, T-031)
+// ---------------------------------------------------------------------------
+
+export interface ConsentActionState {
+  ok?: boolean;
+  error?: string;
+}
+
+const CONSENT_DEMO = "Estás en la demo: no se guarda. Entra con tu cuenta para registrarlo.";
+const CONSENT_CONFIRM = "Marca la casilla para confirmar.";
+const CONSENT_GENERIC = "No pudimos registrarlo. Inténtalo de nuevo.";
+/** Database codes with their own message (ADR 006 §4); any other code gets the generic one. */
+const CONSENT_ERRORS: Readonly<Record<string, string>> = {
+  patient_not_found: "No encontramos a este paciente.",
+  notice_version_invalid: "El aviso de privacidad se actualizó. Recarga la página.",
+};
+/** Only a bare error code (`snake_case`) reaches the log: never a message that could carry ids. */
+const ERROR_CODE = /^[a-z_]{1,64}$/;
+
+/** The form fields of the consent actions: `patientId` (uuid) and the `confirmed` checkbox ("on"). */
+function consentForm(form: FormData): { patientId: string } | { error: string } {
+  const patientId = form.get("patientId");
+  // A malformed id gets the same answer as an unknown patient, without reaching the database.
+  if (typeof patientId !== "string" || !isUuid(patientId)) return { error: CONSENT_ERRORS.patient_not_found };
+  if (form.get("confirmed") !== "on") return { error: CONSENT_CONFIRM };
+  return { patientId: patientId.toLowerCase() };
+}
+
+/**
+ * Records, from the panel, that the patient revoked their privacy consent in person (ADR 006 §4).
+ * The database fixes channel (`in_clinic`), date, user and doctor; the notice version is the one
+ * this app shows (`PRIVACY_NOTICE_VERSION`), never a form field. Idempotent in the database.
+ */
+export async function revokePrivacyConsent(_: ConsentActionState, form: FormData): Promise<ConsentActionState> {
+  // Demo first: fictitious patients have ids like `pat_001`, which are not uuids.
+  if (!IS_LIVE) return { error: form.get("confirmed") === "on" ? CONSENT_DEMO : CONSENT_CONFIRM };
+  const input = consentForm(form);
+  if ("error" in input) return { error: input.error };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("privacy_consent_revoke", {
+    p_patient: input.patientId,
+    p_notice_version: PRIVACY_NOTICE_VERSION,
+  });
+  if (error) {
+    if (Object.hasOwn(CONSENT_ERRORS, error.message)) return { error: CONSENT_ERRORS[error.message] };
+    // Code only: no ids, no message details.
+    console.error("[patients] revokePrivacyConsent:", error.code ?? "unknown", ERROR_CODE.test(error.message) ? error.message : "");
+    return { error: CONSENT_GENERIC };
+  }
+  if (typeof data !== "string" || !isUuid(data)) {
+    console.error("[patients] revokePrivacyConsent: no id returned");
+    return { error: CONSENT_GENERIC };
+  }
+
+  revalidatePath(`/patients/${input.patientId}`);
+  return { ok: true };
 }

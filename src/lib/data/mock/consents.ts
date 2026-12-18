@@ -7,7 +7,11 @@
  *   `per_booking`: every booking records its own event);
  * - one "legacy" event (backfilled, no appointment) for 1 in 5 patients without
  *   online bookings, by index, so the demo shows that label too;
- * - no events for the rest.
+ * - no events for the rest;
+ * - one in-clinic revocation (ADR 006 §4) for one patient with two or more
+ *   online bookings: the one whose last booking is the most recent (ties by
+ *   id). It goes shortly before that last booking, so the demo shows a
+ *   revocation followed by an online booking that does not restore consent.
  *
  * The booking instant is the same one the demo access log uses for the
  * appointment and its `create consent` line (mock/activity.ts).
@@ -87,7 +91,46 @@ export function generateSampleConsents(dataset: ConsentDataset): PrivacyConsent[
       });
     });
 
+  const revocation = sampleRevocation(drafts);
+  if (revocation) drafts.push(revocation);
+
   return drafts
     .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.patientId.localeCompare(b.patientId))
     .map((draft, index) => ({ id: `cns_${String(index + 1).padStart(5, "0")}`, ...draft }));
+}
+
+/**
+ * The demo's revocation: recorded in the clinic before the patient's last online booking (two days
+ * before it, or halfway since the previous booking if that is closer). Deterministic; null when no
+ * patient has two online bookings.
+ */
+function sampleRevocation(drafts: readonly Omit<PrivacyConsent, "id">[]): Omit<PrivacyConsent, "id"> | null {
+  const online = new Map<ID, number[]>();
+  for (const draft of drafts) {
+    if (draft.channel !== "online_booking" || draft.appointmentId === null) continue;
+    const times = online.get(draft.patientId) ?? [];
+    times.push(Date.parse(draft.occurredAt));
+    online.set(draft.patientId, times);
+  }
+  let chosen: { patientId: ID; previous: number; last: number } | null = null;
+  for (const [patientId, times] of online) {
+    if (times.length < 2) continue;
+    const [previous, last] = [...times].sort((a, b) => a - b).slice(-2);
+    // Two bookings at the same instant leave no room for a revocation in between.
+    if (last - previous < 2 * MINUTE) continue;
+    if (!chosen || last > chosen.last || (last === chosen.last && patientId < chosen.patientId)) {
+      chosen = { patientId, previous, last };
+    }
+  }
+  if (!chosen) return null;
+  const at = chosen.last - Math.min(2 * DAY, Math.floor((chosen.last - chosen.previous) / 2));
+  return {
+    patientId: chosen.patientId,
+    appointmentId: null,
+    event: "revoked",
+    occurredAt: new Date(at).toISOString(),
+    noticeVersion: PRIVACY_NOTICE_VERSION,
+    channel: "in_clinic",
+    verification: "unverified",
+  };
 }

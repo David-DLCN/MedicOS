@@ -160,7 +160,16 @@ describe.skipIf(!dbAvailable())("Consentimiento: política reuse_previous", () =
         if (ev.notExists) {
           await s.query("insert into public.privacy_notice_versions (version, published_at, description) values ($1, now(), 'otra')", [ev.version]);
         }
-        await insertar(s, { version: ev.version, event: ev.event, appointment: ev.version === "legacy" ? null : "b0000000-0000-4000-8000-000000000005", at: "2026-01-01T00:00:00Z" });
+        // Una revocación solo existe en consultorio (check de 20261212000000, R5).
+        const revocacion = ev.event === "revoked";
+        await insertar(s, {
+          version: ev.version,
+          event: ev.event,
+          appointment: ev.version === "legacy" || revocacion ? null : "b0000000-0000-4000-8000-000000000005",
+          channel: revocacion ? "in_clinic" : undefined,
+          recordedBy: revocacion ? B.user : undefined,
+          at: "2026-01-01T00:00:00Z",
+        });
       }),
     ));
 

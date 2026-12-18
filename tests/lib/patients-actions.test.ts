@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+const live = vi.hoisted(() => ({ value: false }));
+const rpc = vi.hoisted(() => vi.fn());
 const createPatient = vi.fn();
 const revalidatePath = vi.fn();
 class Redireccion extends Error {
@@ -15,12 +17,19 @@ const redirect = vi.fn((destino: string) => {
 
 vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => redirect(d) }));
+vi.mock("@/lib/config", () => ({
+  get IS_LIVE() {
+    return live.value;
+  },
+}));
+vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => ({ rpc }) }));
 vi.mock("@/lib/data/repository", () => ({
   createPatient: (...args: unknown[]) => createPatient(...args),
   getNow: () => new Date("2026-12-13T18:00:00Z"),
 }));
 
-import { createPatientAction } from "@/features/patients/actions";
+import { createPatientAction, revokePrivacyConsent } from "@/features/patients/actions";
+import { PRIVACY_NOTICE_VERSION } from "@/lib/domain/privacy";
 
 const ID = "a0000000-0000-4000-8000-000000000004";
 const valido = { firstName: "Lucía", lastName: "Ramírez Ficticia", birthDate: "1988-02-14", phone: "81 5555 0101", email: "lucia@ejemplo.test" };
@@ -36,6 +45,8 @@ beforeEach(() => {
   createPatient.mockReset();
   revalidatePath.mockClear();
   redirect.mockClear();
+  rpc.mockReset();
+  live.value = false;
   vi.restoreAllMocks();
 });
 
@@ -168,5 +179,96 @@ describe("createPatientAction", () => {
     expect(Object.keys(r.fields ?? {})).toEqual(["email"]);
     expect(r.values?.email).toHaveLength(254);
     expect(createPatient).not.toHaveBeenCalled();
+  });
+});
+
+describe("revokePrivacyConsent (A23)", () => {
+  const ID_UUID = "A0000000-0000-4000-8000-000000000004";
+  const EVENTO = "a0000000-0000-4000-8000-0000000000e1";
+  const revocacion = (campos: Record<string, string> = { patientId: ID, confirmed: "on" }) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(campos)) form.set(k, v);
+    return form;
+  };
+
+  it("en la demo avisa que no se guarda y no llama a la base", async () => {
+    const r = await revokePrivacyConsent({}, revocacion());
+    expect(r).toEqual({ error: "Estás en la demo: no se guarda. Entra con tu cuenta para registrarlo." });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("en la demo, con el id de un paciente ficticio (no es uuid, como pat_001), avisa que no se guarda en lugar de 'No encontramos a este paciente.'", async () => {
+    const r = await revokePrivacyConsent({}, revocacion({ patientId: "pat_001", confirmed: "on" }));
+    expect(r).toEqual({ error: "Estás en la demo: no se guarda. Entra con tu cuenta para registrarlo." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([["falta", undefined], ["texto libre", "no-es-id"], ["con inyección", `${ID}'; drop table x; --`], ["vacío", ""]])(
+    "con un id de paciente inválido (%s) responde 'No encontramos a este paciente.' sin llamar a la base",
+    async (_n, valor) => {
+      live.value = true;
+      const campos: Record<string, string> = { confirmed: "on" };
+      if (valor !== undefined) campos.patientId = valor;
+      const r = await revokePrivacyConsent({}, revocacion(campos));
+      expect(r).toEqual({ error: "No encontramos a este paciente." });
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["sin la casilla", {}], ["casilla con otro valor", { confirmed: "true" }]])("%s pide confirmar y no llama a la base", async (_n, extra) => {
+    live.value = true;
+    const r = await revokePrivacyConsent({}, revocacion({ patientId: ID, ...extra }));
+    expect(r).toEqual({ error: "Marca la casilla para confirmar." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("con todo correcto manda solo el paciente y la versión vigente (nunca la del formulario), revalida la ficha y responde ok", async () => {
+    live.value = true;
+    rpc.mockResolvedValue({ data: EVENTO, error: null });
+    const r = await revokePrivacyConsent({}, revocacion({ patientId: ID_UUID, confirmed: "on", noticeVersion: "legacy", doctorId: "otro" }));
+    expect(r).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("privacy_consent_revoke", { p_patient: ID_UUID.toLowerCase(), p_notice_version: PRIVACY_NOTICE_VERSION });
+    expect(revalidatePath).toHaveBeenCalledWith(`/patients/${ID}`);
+  });
+
+  it.each([
+    ["patient_not_found", "No encontramos a este paciente."],
+    ["notice_version_invalid", "El aviso de privacidad se actualizó. Recarga la página."],
+    ["not_allowed", "No pudimos registrarlo. Inténtalo de nuevo."],
+    ["invalid_consent_policy", "No pudimos registrarlo. Inténtalo de nuevo."],
+    ["algo inesperado con datos", "No pudimos registrarlo. Inténtalo de nuevo."],
+    ["toString", "No pudimos registrarlo. Inténtalo de nuevo."],
+  ])("el error de la base '%s' da el mensaje del contrato y no revalida", async (mensaje, esperado) => {
+    live.value = true;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: null, error: { message: mensaje, code: "P0001" } });
+    expect(await revokePrivacyConsent({}, revocacion())).toEqual({ error: esperado });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("si la base no devuelve un id válido responde el mensaje genérico", async () => {
+    live.value = true;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: "no-es-uuid", error: null });
+    expect(await revokePrivacyConsent({}, revocacion())).toEqual({ error: "No pudimos registrarlo. Inténtalo de nuevo." });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("el log del error lleva solo el código y nunca el id del paciente ni un mensaje con datos", async () => {
+    live.value = true;
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpc.mockResolvedValue({ data: null, error: { message: `Key (patient_id)=(${ID}) is not present`, code: "23503" } });
+    await revokePrivacyConsent({}, revocacion());
+    expect(log).toHaveBeenCalled();
+    const escrito = JSON.stringify(log.mock.calls);
+    expect(escrito).not.toContain(ID);
+    expect(escrito).not.toContain("patient_id");
+    expect(escrito).toContain("23503");
+
+    log.mockClear();
+    rpc.mockResolvedValue({ data: null, error: { message: "not_allowed", code: "P0001" } });
+    await revokePrivacyConsent({}, revocacion());
+    expect(JSON.stringify(log.mock.calls)).toContain("not_allowed");
   });
 });

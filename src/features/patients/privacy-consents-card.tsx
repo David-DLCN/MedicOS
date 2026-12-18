@@ -1,32 +1,43 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
-import { currentConsent, noticeVersionLabel, sortConsents, type PrivacyConsent } from "@/lib/domain/privacy";
+import {
+  PRIVACY_CONSENT_RESTORE_POLICY,
+  consentState,
+  consentTrust,
+  noticeVersionLabel,
+  sortConsents,
+  type PrivacyConsent,
+} from "@/lib/domain/privacy";
 import type { TimeZone } from "@/lib/domain/time-zones";
-import { CONSENT_CHANNEL, CONSENT_EVENT, CONSENT_VERIFICATION } from "./consent-labels";
+import { CONSENT_EVENT, CONSENT_TRUST_LABEL } from "./consent-labels";
+import { RevokeConsentForm } from "./revoke-consent-form";
 
 const RECENT = 5;
 
-function ConsentLine({ consent, timeZone }: { consent: PrivacyConsent; timeZone: TimeZone }) {
+function ConsentLine({ consent, timeZone, ignored }: { consent: PrivacyConsent; timeZone: TimeZone; ignored: boolean }) {
   return (
     <li className="text-sm">
       <span className="font-medium">{CONSENT_EVENT[consent.event]}</span> el aviso{" "}
       <span className="font-medium">{noticeVersionLabel(consent.noticeVersion)}</span>
       <span className="block text-xs text-muted">
-        {formatDate(consent.occurredAt, "medium", timeZone)} · {CONSENT_CHANNEL[consent.channel]} ·{" "}
-        {CONSENT_VERIFICATION[consent.verification]}
+        {formatDate(consent.occurredAt, "medium", timeZone)} · {CONSENT_TRUST_LABEL[consentTrust(consent)]}
       </span>
+      {ignored ? <span className="block text-xs text-muted">Sin efecto: posterior a la revocación</span> : null}
     </li>
   );
 }
 
 export function PrivacyConsentsCard({
+  patientId,
   consents,
   timeZone,
 }: {
+  patientId: string;
   consents: readonly PrivacyConsent[];
   timeZone: TimeZone;
 }) {
-  const current = currentConsent(consents);
+  const { status, deciding, ignoredAfterRevocation } = consentState(consents, PRIVACY_CONSENT_RESTORE_POLICY);
+  const ignored = new Set(ignoredAfterRevocation);
   const history = sortConsents(consents);
   const recent = history.slice(0, RECENT);
   const older = history.slice(RECENT);
@@ -35,14 +46,15 @@ export function PrivacyConsentsCard({
     <Card>
       <CardHeader title="Privacidad" />
       <CardContent>
-        {current ? (
+        {deciding ? (
           <p className="text-sm">
-            Aceptó el aviso <span className="font-semibold">{noticeVersionLabel(current.noticeVersion)}</span> el{" "}
-            <span className="font-semibold">{formatDate(current.occurredAt, "medium", timeZone)}</span> ·{" "}
-            {CONSENT_CHANNEL[current.channel]} · {CONSENT_VERIFICATION[current.verification]}
+            {status === "granted" ? "Consintió" : "Revocó"} el aviso{" "}
+            <span className="font-semibold">{noticeVersionLabel(deciding.noticeVersion)}</span> el{" "}
+            <span className="font-semibold">{formatDate(deciding.occurredAt, "medium", timeZone)}</span> ·{" "}
+            {CONSENT_TRUST_LABEL[consentTrust(deciding)]}
           </p>
         ) : (
-          <p className="text-sm text-muted">Sin consentimiento registrado.</p>
+          <p className="text-sm text-muted">Sin consentimiento.</p>
         )}
 
         {history.length > 0 ? (
@@ -50,7 +62,7 @@ export function PrivacyConsentsCard({
             <h3 className="text-xs font-medium text-muted">Historial</h3>
             <ul className="mt-2 space-y-3">
               {recent.map((consent) => (
-                <ConsentLine key={consent.id} consent={consent} timeZone={timeZone} />
+                <ConsentLine key={consent.id} consent={consent} timeZone={timeZone} ignored={ignored.has(consent.id)} />
               ))}
             </ul>
             {older.length > 0 ? (
@@ -61,13 +73,14 @@ export function PrivacyConsentsCard({
                 </summary>
                 <ul className="mt-1 space-y-3">
                   {older.map((consent) => (
-                    <ConsentLine key={consent.id} consent={consent} timeZone={timeZone} />
+                    <ConsentLine key={consent.id} consent={consent} timeZone={timeZone} ignored={ignored.has(consent.id)} />
                   ))}
                 </ul>
               </details>
             ) : null}
           </div>
         ) : null}
+        {status !== "revoked" ? <RevokeConsentForm patientId={patientId} /> : null}
       </CardContent>
     </Card>
   );

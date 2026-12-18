@@ -1,0 +1,1043 @@
+{
+  "_comment": "Juego de casos compartido (T-031): estado vigente (A2, A3, A4, A26) y purga (A18, A20). Dominio (tests/domain/privacy.test.ts) y SQL (test:db) deben dar lo mismo. Solo datos ficticios. Un paciente por caso; 'expected' por politica de restauracion; 'deciding' es el id del evento que decide.",
+  "state_cases": [
+    {
+      "id": "empty",
+      "ref": "A2",
+      "description": "sin eventos",
+      "events": [],
+      "expected": {
+        "in_clinic": {
+          "status": "none",
+          "deciding": null
+        },
+        "verified": {
+          "status": "none",
+          "deciding": null
+        },
+        "any_booking": {
+          "status": "none",
+          "deciding": null
+        }
+      }
+    },
+    {
+      "id": "only-legacy",
+      "ref": "A2",
+      "description": "solo legacy",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "legacy",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "id": "online-online",
+      "ref": "A2",
+      "description": "en linea, en linea",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "clinic-online",
+      "ref": "A2",
+      "description": "consultorio, en linea: decide consultorio",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "id": "online-revoke",
+      "ref": "A2",
+      "description": "en linea, revocacion",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "revoke-online",
+      "ref": "A2/A3",
+      "description": "revocacion, en linea sin verificar",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "revoke-clinic",
+      "ref": "A2",
+      "description": "revocacion, consultorio",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "revoke-verified",
+      "ref": "A2/A3",
+      "description": "revocacion, en linea verificado",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "verified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "legacy-revoke-online",
+      "ref": "A2/A3",
+      "description": "legacy, revocacion, en linea",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "legacy",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-03-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000003"
+        }
+      }
+    },
+    {
+      "id": "revoke-revoke",
+      "ref": "A2",
+      "description": "dos revocaciones seguidas",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "legacy-online",
+      "ref": "A2",
+      "description": "legacy, en linea",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "legacy",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "online-legacy",
+      "ref": "A2",
+      "description": "en linea, legacy posterior: decide el de mayor confianza",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "legacy",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "id": "unsorted-input",
+      "ref": "A2/A3",
+      "description": "mismo caso que revoke-verified con la lista desordenada",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "verified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "clinic-revoke-clinic",
+      "ref": "A2",
+      "description": "consultorio, revocacion, consultorio",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-02-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-03-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000003"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000003"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000003"
+        }
+      }
+    },
+    {
+      "id": "tie-revoked-low-id",
+      "ref": "A4",
+      "description": "misma hora: revocacion con id menor",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "id": "tie-revoked-high-id",
+      "ref": "A4",
+      "description": "misma hora: revocacion con id mayor",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "tie-clinic-grant",
+      "ref": "A4",
+      "description": "misma hora: consentimiento en consultorio y revocacion",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-01-01T10:00:00Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "ms-grant-first-us",
+      "ref": "A26",
+      "description": "mismo milisegundo, granted con menos microsegundos",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.000100Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.000900Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "ms-revoke-first-us",
+      "ref": "A26",
+      "description": "mismo milisegundo, revoked con menos microsegundos: sigue prevaleciendo la revocacion",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.000100Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.000900Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000001"
+        }
+      }
+    },
+    {
+      "id": "ms-boundary",
+      "ref": "A26",
+      "description": "milisegundos distintos: la revocacion anterior no pesa",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.000999Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.001000Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "granted",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    },
+    {
+      "id": "ms-three-decimals-vs-six",
+      "ref": "A26",
+      "description": "3 y 6 decimales en el mismo milisegundo",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.123Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00.123999Z"
+        }
+      ],
+      "expected": {
+        "in_clinic": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "verified": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        },
+        "any_booking": {
+          "status": "revoked",
+          "deciding": "00000000-0000-4000-8000-000000000002"
+        }
+      }
+    }
+  ],
+  "purge_cases": [
+    {
+      "id": "old-clinic-then-recent-online",
+      "ref": "A18/A20",
+      "description": "consultorio antiguo (decide) y en linea reciente (el mas reciente)",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [],
+        "verified": [],
+        "any_booking": []
+      }
+    },
+    {
+      "id": "old-current-revocation",
+      "ref": "A18/A20",
+      "description": "revocacion vigente vencida (se conserva); el consentimiento anterior vencido ya no decide",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2021-01-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "verified": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "any_booking": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "id": "old-replaced",
+      "ref": "A18/A20",
+      "description": "reemplazado vencido",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2021-01-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "verified": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "any_booking": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "id": "old-ignored",
+      "ref": "A18/A20",
+      "description": "sin efecto vencido (depende de la politica)",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "revoked",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2021-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "verified": [
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "any_booking": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002"
+        ]
+      }
+    },
+    {
+      "id": "old-chain",
+      "ref": "A18/A20",
+      "description": "cadena de consentimientos en consultorio vencidos",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2021-01-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "event": "granted",
+          "channel": "in_clinic",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2022-01-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "verified": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002"
+        ],
+        "any_booking": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002"
+        ]
+      }
+    },
+    {
+      "id": "all-recent",
+      "ref": "A18/A20",
+      "description": "todo reciente",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-10-01T10:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-11-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [],
+        "verified": [],
+        "any_booking": []
+      }
+    },
+    {
+      "id": "single-old",
+      "ref": "A18/A20",
+      "description": "un solo evento vencido es el mas reciente",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2020-01-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [],
+        "verified": [],
+        "any_booking": []
+      }
+    },
+    {
+      "id": "cutoff-equal",
+      "ref": "A18/A20",
+      "description": "un evento exactamente en el corte no vence",
+      "cutoff": "2026-06-01T00:00:00Z",
+      "events": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-06-01T00:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "event": "granted",
+          "channel": "online_booking",
+          "verification": "unverified",
+          "notice_version": "2026-12",
+          "occurred_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "expected_purgeable": {
+        "in_clinic": [],
+        "verified": [],
+        "any_booking": []
+      }
+    }
+  ]
+}

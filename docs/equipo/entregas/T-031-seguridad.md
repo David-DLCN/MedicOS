@@ -171,3 +171,74 @@ R5 en la migración y las pruebas, y correré `npm audit --omit=dev`.
    datos reales? (R3)
 4. Si se elige 3B: ¿el consentimiento en consultorio condiciona crear datos clínicos, o también leer el
    expediente ya existente? (R9)
+
+## T-031.7 · Revisión de la fase A
+
+**Estado:** hecha. **Veredicto: aprobada.** Sin hallazgos críticos ni altos en el cambio; dos puntos
+medios que no bloquean (uno anterior a T-031) y dos menores.
+**Archivos cambiados:** esta nota. Sin commit.
+**Qué revisé:** la migración `20261212000000_privacy_consent_trust.sql`, `revokePrivacyConsent` en
+`src/features/patients/actions.ts`, `privacy-consents-card.tsx`, `revoke-consent-form.tsx`,
+`src/lib/domain/privacy.ts`, `mock/consents.ts`, `mock/activity.ts`, el cambio de la ficha y las notas
+`T-031-backend-supabase.md` y `T-031-qa.md`, contra el ADR 006, el plan y R1 a R9.
+**Cómo lo verifiqué:** lectura del código y de las migraciones anteriores (`book_appointment`, permisos de
+`privacy_consents`, `create_patient`); `npm audit --omit=dev`. Las suites (tsc, lint, 696 de unidad, 755 de
+base, build, 40 e2e) las corrió el líder; las mutaciones M1 a M7 de qa cubren R1, R4 y R5.
+
+> Este documento no es asesoría legal.
+
+### Lo que cumple
+
+- **R1:** `privacy_consent_needs_new` valida las dos políticas antes de cualquier salida temprana; la purga
+  y la revocación también, al inicio. Los cuatro `check` impiden guardar una fila que haga fallar el cálculo
+  de confianza, así que los errores de evaluación solo vienen de la configuración global.
+- **R2:** `book_appointment` no cambia; el estado solo decide si se inserta un evento y la respuesta es la
+  misma. Ninguna función nueva se puede llamar con la llave pública.
+- **R4:** el mismo orden (hora truncada a milisegundos, la revocación después en empate, luego id) en el
+  estado, la purga y el dominio.
+- **R5:** `check` que limita la revocación al consultorio, con prueba que falla si se quita.
+- **Revocación:** `security definer`, `search_path = ''`, origen `app` fijado en la función, solo
+  `authenticated`; médico desde la sesión; paciente bloqueado `for share` y comprobado en su consultorio,
+  mismo error si no existe o es de otro; versión validada; candado igual al de la reserva y comprobación de
+  "ya revocó" después del candado; idempotente. Orden de candados compatible con la reserva y el alta manual.
+- **Funciones internas** (confianza, políticas, estado vigente): sin `execute` para ningún rol de la app ni
+  `service_role`. La purga y `privacy_consent_needs_new` conservan sus permisos.
+- **Purga:** conserva el evento que decide y el más reciente de cada paciente que existe; el trigger de
+  conservación sigue protegiendo lo reciente.
+- **Action:** demo sin tocar la base; id validado en el servidor; la versión la pone el servidor; la
+  casilla se exige en el servidor; al log solo el código, nunca ids ni mensajes libres.
+- **Decisiones de backend fuera del contrato:** las tres son conservadoras y las acepto (exigir `unverified`
+  también en consultorio; la purga valida la política de borrar; id mal formado = paciente desconocido).
+- **Tarjeta y demo:** sin datos reales ni campos nuevos; la reserva posterior a la revocación se marca "sin
+  efecto"; el formulario solo aparece si el estado no es "revocó".
+
+### Hallazgos
+
+**Medio (no bloquean)**
+
+1. **Dependencias:** `npm audit --omit=dev` reporta una vulnerabilidad alta en `postcss` incluida dentro de
+   `next` (y la moderada de `next` que depende de ella). Es anterior a T-031 y afecta al procesamiento de CSS
+   en el build, no a entradas de usuarios en tiempo de ejecución. Arreglo: tarea aparte para subir `next` a
+   una versión corregida, con build y e2e completos.
+2. **Costo de la purga:** calcula el estado vigente por cada fila candidata. Con el lote acotado y la
+   ejecución solo por `service_role` es aceptable hoy; si crece el volumen, calcular el estado una vez por
+   paciente dentro del lote (tarea de `backend-supabase`, sin cambiar el resultado).
+
+**Menor**
+
+3. La tarjeta lanza un error si encontrara una combinación de confianza inválida; los `check` lo impiden,
+   así que es una falla cerrada aceptable.
+4. Recordatorio para la fase B: cualquier nueva función que lea `privacy_consents` desde una ruta pública o
+   que permita consentir desde el panel pasa por revisión de `seguridad` (R2, R5).
+
+### Preguntas legales que siguen abiertas (para el dueño y su abogado; letras del tablero)
+
+- **(a)** ¿Qué restablece un consentimiento tras una revocación? Provisional: solo uno en consultorio.
+- **(b)** ¿Quién revoca o consiente por un menor o representado, y se registra? Provisional: no se registra.
+- **(d)** ¿Qué deja de pasar al revocar y se puede revocar solo una finalidad? Provisional: solo se registra
+  y se muestra.
+- **(e)** ¿Acepta lanzar la fase A sabiendo que una revocación no se deshace desde el panel hasta la fase B?
+- **(f)** ¿Quiere un aviso en el panel cuando otra ficha de la misma persona tiene una revocación vigente?
+
+**Aviso de privacidad:** la fase A no lo cambia; el ajuste queda para T-031.11 (fase B).
+**Solicitudes a otros agentes:** líder técnico: crear la tarea de actualizar `next` (hallazgo 1).

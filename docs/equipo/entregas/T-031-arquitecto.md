@@ -294,3 +294,22 @@ Apliqué R1 a R9 y los cambios menores de `entregas/T-031-seguridad.md`:
 - **Menores:** `for share` sobre la fila del paciente; `set medicos.access_origin = 'app'` en la función (caso
   A27); expresión exacta del candado; `currentConsent` sin política usa `PRIVACY_CONSENT_RESTORE_POLICY`.
 - ADR 006 a "aceptada, pendiente de implementar".
+
+## Confirmación tras T-032 (fase A autorizada)
+
+El dueño del producto autorizó por escrito, el 2026-12-18, hacer la fase A (T-031.2 a T-031.7) sin esperar
+las preguntas 3 y 5 (pregunta 6 de esta nota, (h) del plan). Revisé T-032 (commit 299a2de, notas `T-032-*`,
+`20261211000000_manual_patient_creation.sql`): solo agrega `person_name_normalize`, `person_input_error` y
+`create_patient`; no toca `privacy_consents`, `privacy_consent_needs_new`, `book_appointment`,
+`purge_privacy_consents`, la tarjeta Privacidad, `mock/consents.ts` ni `privacy.ts`. El contrato sigue
+vigente con estos ajustes:
+
+1. **Migración:** `supabase/migrations/20261212000000_privacy_consent_trust.sql`.
+2. **`src/features/patients/actions.ts` ya existe** (T-032, `createPatientAction`): `revokePrivacyConsent` y
+   `ConsentActionState` se **agregan** a ese archivo; no se toca `createPatientAction` ni su comentario de la
+   fase B. `tests/lib/patients-actions.test.ts` también existe: A23 lo **amplía**.
+3. **Aviso `?nueva=1`** (`patients/[patientId]/page.tsx`) sigue usando `currentConsent(consents)`, que con la
+   fase A devuelve el evento que decide **solo si el estado es `granted`** y `null` si es `revoked` o `none`
+   (ADR 006 §3). Así el aviso y la tarjeta leen el mismo dato. Nunca usar ahí `consentState(...).deciding`
+   (no es nulo tras una revocación). Prueba en T-031.6: ficha con revocación vigente → el aviso dice "Sin
+   consentimiento…"; con consentimiento vigente → no (cubre lo pendiente de T-032/T-034).

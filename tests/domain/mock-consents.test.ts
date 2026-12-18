@@ -3,7 +3,7 @@ import { generateSampleConsents } from "@/lib/data/mock/consents";
 import { generateDataset } from "@/lib/data/mock/generate";
 import { mockSource } from "@/lib/data/mock/source";
 import { DEMO_NOW } from "@/lib/config";
-import { LEGACY_NOTICE_VERSION, PRIVACY_NOTICE_VERSION } from "@/lib/domain/privacy";
+import { LEGACY_NOTICE_VERSION, PRIVACY_CONSENT_RESTORE_POLICY, PRIVACY_NOTICE_VERSION, consentState, currentConsent } from "@/lib/domain/privacy";
 
 const base = generateDataset();
 const consentimientos = generateSampleConsents(base);
@@ -29,11 +29,48 @@ describe("consentimientos de ejemplo del modo demo", () => {
     }
   });
 
-  it("los eventos sin cita son legacy, y la demo muestra ambas etiquetas", () => {
-    const sinCita = consentimientos.filter((c) => c.appointmentId === null);
+  it("los eventos en línea sin cita son legacy, y la demo muestra ambas etiquetas", () => {
+    const sinCita = consentimientos.filter((c) => c.appointmentId === null && c.channel === "online_booking");
     expect(sinCita.length).toBeGreaterThan(0);
     expect(sinCita.every((c) => c.noticeVersion === LEGACY_NOTICE_VERSION)).toBe(true);
     expect(consentimientos.some((c) => c.noticeVersion === PRIVACY_NOTICE_VERSION)).toBe(true);
+  });
+
+  it("hay una sola revocación, en consultorio, seguida de una reserva en línea del mismo paciente (ADR 006)", () => {
+    const revocaciones = consentimientos.filter((c) => c.event === "revoked");
+    expect(revocaciones).toHaveLength(1);
+    const [rev] = revocaciones;
+    expect(rev).toMatchObject({ channel: "in_clinic", verification: "unverified", appointmentId: null, noticeVersion: PRIVACY_NOTICE_VERSION });
+    const despues = consentimientos.filter(
+      (c) => c.patientId === rev.patientId && c.channel === "online_booking" && Date.parse(c.occurredAt) > Date.parse(rev.occurredAt),
+    );
+    expect(despues.length).toBeGreaterThan(0);
+    expect(consentimientos.filter((c) => c.channel === "in_clinic")).toEqual([rev]);
+  });
+
+  it("A24 · el paciente revocado queda en estado revocó y su reserva posterior figura sin efecto (política provisional)", () => {
+    const [rev] = consentimientos.filter((c) => c.event === "revoked");
+    const suyos = consentimientos.filter((c) => c.patientId === rev.patientId);
+    const estado = consentState(suyos, PRIVACY_CONSENT_RESTORE_POLICY);
+    expect(estado.status).toBe("revoked");
+    expect(estado.deciding?.id).toBe(rev.id);
+    const posteriores = suyos.filter((c) => c.channel === "online_booking" && Date.parse(c.occurredAt) > Date.parse(rev.occurredAt)).map((c) => c.id);
+    expect(posteriores.length).toBeGreaterThan(0);
+    expect(estado.ignoredAfterRevocation).toEqual(expect.arrayContaining(posteriores));
+    expect(estado.ignoredAfterRevocation.sort()).toEqual([...posteriores].sort());
+    // El aviso de la ficha (currentConsent) coincide con la tarjeta: sin consentimiento vigente.
+    expect(currentConsent(suyos)).toBeNull();
+  });
+
+  it("A24 · es el único revocado: el resto de pacientes con eventos sigue con consentimiento vigente", () => {
+    const [rev] = consentimientos.filter((c) => c.event === "revoked");
+    const otros = new Set(consentimientos.filter((c) => c.patientId !== rev.patientId).map((c) => c.patientId));
+    expect(otros.size).toBeGreaterThan(0);
+    for (const id of otros) {
+      const estado = consentState(consentimientos.filter((c) => c.patientId === id), PRIVACY_CONSENT_RESTORE_POLICY);
+      expect(estado.status, id).toBe("granted");
+      expect(estado.ignoredAfterRevocation).toEqual([]);
+    }
   });
 
   it("los ids son únicos, los pacientes existen y ninguna fecha es posterior a la fecha de la demo", () => {

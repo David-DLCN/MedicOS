@@ -254,7 +254,7 @@ export default async function PatientProfilePage({ params, searchParams }: { par
             </CardContent>
           </Card>
 
-          <PrivacyConsentsCard consents={consents} timeZone={timeZone} />
+          <PrivacyConsentsCard patientId={patient.id} consents={consents} timeZone={timeZone} />
 
           <p className="px-1 text-xs text-subtle">
             MedicOS no almacena historia clínica en esta versión: solo datos administrativos de ejemplo.
