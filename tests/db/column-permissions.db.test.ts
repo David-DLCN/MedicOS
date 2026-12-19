@@ -217,3 +217,59 @@ describe.skipIf(!dbAvailable())("Columnas editables de doctors y clinics (T-021)
       }));
   });
 });
+
+// T-034: en patients el médico solo edita los datos de la persona. El id, el médico y la fecha de
+// alta no cambian: la bitácora y los consentimientos guardan el id de la ficha y sobreviven a ella.
+const A_PATIENT = "a0000000-0000-4000-8000-000000000004";
+const A_OTHER_PATIENT = "a0000000-0000-4000-8000-000000000104";
+const PROTECTED_PATIENT_COLUMNS: [string, unknown][] = [
+  ["id", "a0000000-0000-4000-8000-000000000999"],
+  ["doctor_id", "a0000000-0000-4000-8000-000000000002"],
+  ["created_at", "2026-01-01T00:00:00Z"],
+];
+const editablePatientColumns: [string, unknown][] = [
+  ["first_name", "Editado"],
+  ["last_name", "Ficticio Editado"],
+  ["date_of_birth", "1980-05-11"],
+  ["email", "editado@ejemplo.test"],
+  ["phone", "+528111111119"],
+];
+
+describe.skipIf(!dbAvailable())("Columnas editables de patients (T-034)", () => {
+  it.each(editablePatientColumns)("el médico puede actualizar %s de su ficha", (col, value) =>
+    asA(async (s) => {
+      const r = await s.query(`update public.patients set ${col} = $1 where id = $2`, [value, A_PATIENT]);
+      expect(r.rowCount).toBe(1);
+    }));
+
+  it.each(PROTECTED_PATIENT_COLUMNS)("el médico no puede cambiar %s de su ficha", (col, value) =>
+    asA(async (s) => {
+      expect(await errorOf(s, `update public.patients set ${col} = $1 where id = $2`, [value, A_PATIENT])).toMatch(/permission denied/);
+    }));
+
+  it("el médico no puede pasar el id de una ficha borrada a otra de sus fichas", () =>
+    asA(async (s) => {
+      await s.query("delete from public.patients where id = $1", [A_PATIENT]);
+      expect(await errorOf(s, "update public.patients set id = $1 where id = $2", [A_PATIENT, A_OTHER_PATIENT])).toMatch(/permission denied/);
+    }));
+
+  it("anon no puede actualizar ninguna columna de patients", () =>
+    asAnon(async (s) => {
+      expect(await errorOf(s, "update public.patients set first_name = 'X'")).toMatch(/permission denied/);
+    }));
+
+  it("en el catálogo, authenticated solo tiene UPDATE en las columnas de datos de la persona y anon en ninguna", () =>
+    asOwner(async (s) => {
+      const rows = await s.rows<{ col: string; auth: boolean; anon: boolean }>(
+        `select a.attname as col,
+                has_column_privilege('authenticated', 'public.patients', a.attname, 'UPDATE') as auth,
+                has_column_privilege('anon', 'public.patients', a.attname, 'UPDATE') as anon
+         from pg_attribute a
+         where a.attrelid = 'public.patients'::regclass and a.attnum > 0 and not a.attisdropped
+         order by a.attname`,
+      );
+      expect(rows.filter((r) => r.auth).map((r) => r.col)).toEqual(["date_of_birth", "email", "first_name", "last_name", "phone"]);
+      expect(rows.some((r) => r.anon)).toBe(false);
+      expect(rows.map((r) => r.col)).toEqual(expect.arrayContaining(["id", "doctor_id", "created_at"]));
+    }));
+});

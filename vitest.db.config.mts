@@ -1,8 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Pruebas de base de datos (RLS, migraciones). Separadas de `npm test` porque
 // levantan un Postgres temporal. Ver tests/db/global-setup.ts.
 export default defineConfig({
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
   test: {
     environment: "node",
     include: ["tests/db/**/*.db.test.ts"],

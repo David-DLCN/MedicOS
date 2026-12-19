@@ -1,5 +1,7 @@
 /**
- * Builds the rows that load the fictional demo dataset into a real practice.
+ * Builds the rows that load the fictional demo dataset into a real practice. Patient ids are
+ * sample keys only: the database creates the real ids (`load_sample_patients`) and
+ * `withPatientIds` rewrites patient_id in the other tables.
  * Pure (no database access) so it can be tested against Postgres directly.
  *
  * Dates move to the current week (whole weeks, so weekdays stay the same) and
@@ -17,6 +19,9 @@ import { consultationTypes as sampleTypes } from "@/lib/data/mock/seed";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type SampleTable = "patients" | "appointments" | "transactions" | "invoices";
+
+/** Mirror of the limit in `load_sample_patients` (the demo dataset has 150 patients). */
+export const SAMPLE_PATIENT_MAX = 200;
 
 export function buildSampleRows(input: {
   doctorId: string;
@@ -46,6 +51,9 @@ export function buildSampleRows(input: {
     return new Date(clinicTime.getTime() + subMinute).toISOString();
   };
 
+  const notAfter = (value: string | null, limit: Date) =>
+    value && Date.parse(value) > limit.getTime() ? limit.toISOString() : value;
+
   const ids = new Map<string, string>();
   const idFor = (mockId: string) => {
     let id = ids.get(mockId);
@@ -67,7 +75,9 @@ export function buildSampleRows(input: {
         date_of_birth: p.dateOfBirth,
         email: p.email,
         phone: p.phone,
-        created_at: shift(p.createdAt),
+        // Never after `now`: the clinic's zone can move the demo clock a few hours forward,
+        // and `load_sample_patients` rejects a record created in the future.
+        created_at: notAfter(shift(p.createdAt), now),
       })),
     ],
     [
@@ -123,4 +133,25 @@ export function buildSampleRows(input: {
       })),
     ],
   ];
+}
+
+/**
+ * Rows with patient_id rewritten from the sample key to the id the database created
+ * (`load_sample_patients`); null if one has no match. Rows without patient_id stay as they are.
+ */
+export function withPatientIds(
+  rows: Record<string, unknown>[],
+  patientIds: Map<string, string>,
+): Record<string, unknown>[] | null {
+  const linked: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    if (!("patient_id" in row)) {
+      linked.push(row);
+      continue;
+    }
+    const id = typeof row.patient_id === "string" ? patientIds.get(row.patient_id) : undefined;
+    if (!id) return null;
+    linked.push({ ...row, patient_id: id });
+  }
+  return linked;
 }

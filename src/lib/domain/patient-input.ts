@@ -58,7 +58,8 @@ function lastTenDigits(phone: string): string {
 
 /**
  * Mirror of the SQL rule: same birth date and same last 10 phone digits, any name.
- * Ordered by createdAt, then id; at most MAX_DUPLICATE_CANDIDATES.
+ * The MAX_DUPLICATE_CANDIDATES most recent (createdAt, then id, both descending): the doctor
+ * confirms exactly these, and a match created after the warning shows up again.
  */
 export function probableDuplicates(
   patients: readonly Patient[],
@@ -68,6 +69,6 @@ export function probableDuplicates(
   if (digits === "") return [];
   return patients
     .filter((patient) => patient.dateOfBirth === input.birthDate && lastTenDigits(patient.phone) === digits)
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .slice(0, MAX_DUPLICATE_CANDIDATES);
 }

@@ -135,7 +135,7 @@ describe("probableDuplicates: mismo nacimiento y mismos 10 dígitos de celular",
       paciente("p3", { phone: "+528112345678" }),
       paciente("p4", { phone: "(81) 1234-5678" }),
     ];
-    expect(probableDuplicates(pacientes, entrada).map((p) => p.id)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(probableDuplicates(pacientes, entrada).map((p) => p.id)).toEqual(["p4", "p3", "p2", "p1"]);
   });
 
   it("D5 · otra fecha de nacimiento u otro celular no coinciden", () => {
@@ -148,21 +148,21 @@ describe("probableDuplicates: mismo nacimiento y mismos 10 dígitos de celular",
     expect(probableDuplicates(pacientes, entrada).map((p) => p.id)).toEqual(["p1"]);
   });
 
-  it("D5 · ordena por fecha de creación y luego por id", () => {
+  it("D5 · ordena de la más reciente a la más antigua y luego por id descendente", () => {
     const pacientes = [
       paciente("b", { createdAt: "2026-01-02T00:00:00Z" }),
       paciente("z", { createdAt: "2026-01-01T00:00:00Z" }),
       paciente("a", { createdAt: "2026-01-02T00:00:00Z" }),
     ];
-    expect(probableDuplicates(pacientes, entrada).map((p) => p.id)).toEqual(["z", "a", "b"]);
+    expect(probableDuplicates(pacientes, entrada).map((p) => p.id)).toEqual(["b", "a", "z"]);
   });
 
-  it("D5 · devuelve como máximo 20, los más antiguos", () => {
+  it("D5 · devuelve como máximo 20, los más recientes", () => {
     const pacientes = Array.from({ length: 25 }, (_, i) => paciente(`p${String(i).padStart(2, "0")}`, { createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 24 - i)).toISOString() }));
     const r = probableDuplicates(pacientes, entrada);
     expect(r).toHaveLength(MAX_DUPLICATE_CANDIDATES);
-    expect(r[0].id).toBe("p24");
-    expect(r.at(-1)!.id).toBe("p05");
+    expect(r[0].id).toBe("p00");
+    expect(r.at(-1)!.id).toBe("p19");
   });
 
   it("no modifica la lista recibida", () => {

@@ -73,14 +73,19 @@ directo a la API, así que los controles que importan viven **dentro** de la fun
 Plan en [`equipo/entregas/T-032-arquitecto.md`](equipo/entregas/T-032-arquitecto.md); migración
 `20261211000000_manual_patient_creation`.
 
-- **Función:** `create_patient` es `security invoker`: corre con los permisos del médico, así que la RLS
-  de `patients` limita la búsqueda de duplicados y el alta a su consultorio. Lo ajeno no se ve ni se devuelve.
+- **Función:** `create_patient` es `security definer` desde T-034 (nació `invoker`). Filtra siempre por el
+  médico de la sesión, así que la búsqueda de duplicados y el alta quedan en su consultorio.
+- **Quién escribe en `patients` (T-034):** `authenticated` y `anon` no tienen `insert` directo. Las altas
+  son solo tres funciones: `book_appointment` (reserva), `create_patient` (alta manual) y
+  `load_sample_patients` (ejemplos: ids generados por la base, solo datos ficticios, solo con el consultorio
+  vacío). El `update` está limitado a nombre, apellido, nacimiento, correo y celular.
 - **Validación:** `parsePersonFields` (`src/lib/domain/booking-input.ts`) es el núcleo común con la reserva.
   En SQL, `person_input_error` y `person_name_normalize` repiten las mismas reglas (dos copias hasta T-030,
   atadas por un juego de casos compartido).
 - **Duplicado probable:** misma ficha del mismo consultorio con la misma fecha de nacimiento y los mismos 10
-  dígitos de celular (sin mirar el nombre). Sin confirmación no crea: devuelve las coincidencias (tope 20).
-  El médico confirma por id y la base crea solo si todas las coincidencias actuales estaban confirmadas. Es
+  dígitos de celular (sin mirar el nombre). Sin confirmación no crea: devuelve las 20 coincidencias más
+  recientes. El médico confirma por id y la base crea solo si todas las mostradas estaban confirmadas
+  (aviso y regla usan el mismo conjunto). Es
   un aviso, no un error: gemelos o familias pueden compartir celular y fecha.
 - **Candado:** el mismo `pg_advisory_xact_lock` por médico que usa la reserva.
 - **Bitácora:** la del trigger de `patients` (ADR 002): `create`, origen `app`. El aviso no escribe nada.

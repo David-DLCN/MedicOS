@@ -153,10 +153,11 @@ describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
 
   it("altas y borrados de pacientes, cobros y facturas se registran con su entidad", () =>
     escenario(actorA, async ({ s, leer }) => {
-      await s.query(
-        "insert into public.patients (id, doctor_id, first_name, last_name, date_of_birth) values ($1, $2, 'Nuevo', 'Ficticio', '2000-01-01')",
-        ["a0000000-0000-4000-8000-000000000904", A.doctor],
+      // El alta de pacientes va solo por create_patient (T-034).
+      const [alta] = await s.rows<{ outcome: string; patient_id: string }>(
+        "select * from public.create_patient('Nuevo', 'Ficticio', '2000-01-01', '+528155550904', '', '{}')",
       );
+      expect(alta.outcome).toBe("created");
       await s.query("delete from public.invoices where id = $1", [A_INVOICE]);
       await s.query("delete from public.transactions where id = $1", [A_TX_PAID]);
       const lineas = await leer();
@@ -165,7 +166,7 @@ describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
         ["delete", "invoice"],
         ["delete", "transaction"],
       ]);
-      expect(lineas[0].patient_id).toBe("a0000000-0000-4000-8000-000000000904");
+      expect(lineas[0]).toMatchObject({ entity_id: alta.patient_id, patient_id: alta.patient_id, origin: "app", actor_user_id: A.user });
     }));
 
   it("borrar un paciente deja una línea de borrado por cada fila en cascada, todas con su patient_id", () =>
