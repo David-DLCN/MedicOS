@@ -46,6 +46,15 @@ página / cargador (src/features/*/get-*-data.ts)
 - Demo: "hoy" fijo (`DEMO_NOW` en `src/lib/config.ts`) y zona `UTC` (`DEMO_TIME_ZONE`). Los pagos se
   derivan de las citas, así que cada ingreso corresponde a una consulta concreta.
 
+## Protección en el borde
+
+[ADR 007](equipo/decisiones/007-proteccion-en-el-borde.md). Hosting en Vercel. Capas, de afuera hacia
+adentro: protección automática de la plataforma; reglas de firewall y límite de frecuencia por IP en las
+rutas públicas (se configuran en el panel, guía en [`docs/despliegue/vercel.md`](despliegue/vercel.md));
+`maxDuration = 15` en el layout raíz y en cada `route.ts`; `statement_timeout` por rol en Postgres
+(`anon` **3 s**, `authenticated` **8 s**); y los límites de los ADR 003 y 004. Las páginas HTML no se
+cachean (nonce de la CSP y datos de pacientes en enlaces con token).
+
 ## Reserva en línea contra abuso
 
 [ADR 004](equipo/decisiones/004-reserva-publica-contra-abuso.md). `book_appointment` se puede llamar

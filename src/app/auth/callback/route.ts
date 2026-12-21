@@ -2,6 +2,9 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+// Tiempo máximo de la función: ver docs/equipo/decisiones/007-proteccion-en-el-borde.md
+export const maxDuration = 15;
+
 /**
  * Landing point of e-mail links (confirm account, recover password).
  * Accepts both formats Supabase can send: `?code=` (PKCE) and `?token_hash=&type=`.

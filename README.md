@@ -88,7 +88,9 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261209000000_booking_abuse_guards` | Reserva en línea contra abuso ([ADR 004](docs/equipo/decisiones/004-reserva-publica-contra-abuso.md)): marca del formulario, validación estricta, rejilla de horarios y topes por médico y por contacto; `book_appointment` pasa a 10 parámetros |
 | `20261210000000_privacy_consents` | Consentimiento como eventos ([ADR 005](docs/equipo/decisiones/005-consentimiento-de-datos-de-salud.md)): `privacy_notice_versions`, `privacy_consents` de solo agregar con RLS, política `per_booking` (provisional), entidad `consent` en la bitácora, eventos `legacy` desde `patients.privacy_consent_at` (columna borrada), purga a 5 años; `book_appointment` pasa a 11 parámetros |
 | `20261211000000_manual_patient_creation` | Alta manual de pacientes (T-032): `create_patient` con `security invoker` y la RLS de `patients`, validación compartida y aviso de duplicado probable; no registra consentimiento. Solo agrega funciones |
+| `20261212000000_privacy_consent_trust` | Confianza de cada consentimiento, estado vigente, revocación desde el panel y purga según confianza ([ADR 006](docs/equipo/decisiones/006-confianza-y-revocacion-del-consentimiento.md), T-031 fase A) |
 | `20261213000000_patient_insert_via_functions` | Altas de `patients` solo por función (T-034): sin `insert` directo para `authenticated`/`anon`; `create_patient` pasa a `security definer`; `load_sample_patients` para los datos de ejemplo; `update` de `patients` solo en nombre, apellido, nacimiento, correo y celular |
+| `20261214000000_role_statement_timeouts` | Tiempo máximo por consulta por rol ([ADR 007](docs/equipo/decisiones/007-proteccion-en-el-borde.md)): `anon` **3 s**, `authenticated` **8 s**; no toca `service_role` ni `postgres` |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.
@@ -97,7 +99,7 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
   `link_rate_limit` va **después** de `access_log` y en el **mismo despliegue** que el código de T-026
   (cambia lo que devuelven las funciones de los enlaces públicos). `booking_abuse_guards` va en el
   **mismo despliegue** que el código de T-002 (cambia la firma de `book_appointment`). Igual
-  `privacy_consents` con el código de T-003 (11 parámetros y versión del aviso). `manual_patient_creation` va **después** de `privacy_consents`, en el **mismo despliegue** que el código de T-032 o **antes**, nunca después: sin ella, el botón de alta manual falla con error genérico. `patient_insert_via_functions` va **antes** de desplegar la app, en el mismo despliegue que el código de T-034: sin ella, "Cargar ejemplos" falla.
+  `privacy_consents` con el código de T-003 (11 parámetros y versión del aviso). `manual_patient_creation` va **después** de `privacy_consents`, en el **mismo despliegue** que el código de T-032 o **antes**, nunca después: sin ella, el botón de alta manual falla con error genérico. `patient_insert_via_functions` va **antes** de desplegar la app, en el mismo despliegue que el código de T-034: sin ella, "Cargar ejemplos" falla. `role_statement_timeouts` va **antes del primer despliegue público**; es independiente del código y de las demás (no cambia firmas): se aplica en cualquier momento después de `20261213000000`.
 - **`pg_cron`:** actívalo en Database › Extensions y programa las purgas con los comandos de las notas de
   [T-009](docs/equipo/entregas/T-009-backend-supabase.md) (bitácora) y
   [T-003](docs/equipo/entregas/T-003-backend-supabase.md) (consentimientos). No hay prisa: nada vence

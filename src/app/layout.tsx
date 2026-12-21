@@ -9,6 +9,9 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+// Tiempo máximo de la función: ver docs/equipo/decisiones/007-proteccion-en-el-borde.md
+export const maxDuration = 15;
+
 export const metadata: Metadata = {
   title: {
     default: "MedicOS",

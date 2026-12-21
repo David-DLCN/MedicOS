@@ -9,6 +9,9 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
  */
 export const dynamic = "force-dynamic";
 
+// Tiempo máximo de la función: ver docs/equipo/decisiones/007-proteccion-en-el-borde.md
+export const maxDuration = 15;
+
 /** Classifies the configured key without revealing it. */
 function describeKey(key: string) {
   if (!key) return { kind: "missing" };

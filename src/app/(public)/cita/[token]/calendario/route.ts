@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getBooking } from "@/lib/data/repository";
 import { eventIcs } from "@/lib/calendar/ics-export";
 
+// Tiempo máximo de la función: ver docs/equipo/decisiones/007-proteccion-en-el-borde.md
+export const maxDuration = 15;
+
 /** Downloads the appointment as an .ics file (Google, Apple and Outlook calendars). */
 export async function GET(_: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
