@@ -246,9 +246,9 @@ language plpgsql
 volatile
 security definer
 set search_path = ''
-set medicos.access_origin = 'app'
 as $$
 declare
+  v_prev_origin text := current_setting('medicos.access_origin', true);
   v_restore text := public.privacy_consent_restore_policy();
   v_erases boolean := public.privacy_consent_revocation_erases();
   v_user uuid := auth.uid();
@@ -257,6 +257,7 @@ declare
   v_event text;
   v_id uuid;
 begin
+  perform set_config('medicos.access_origin', 'app', true);
   if v_restore is null or v_restore not in ('in_clinic', 'verified', 'any_booking')
      or v_erases is distinct from false then
     raise exception 'invalid_consent_policy';
@@ -286,7 +287,7 @@ begin
   if v_current is not null then
     select c.event into v_event from public.privacy_consents c where c.id = v_current;
     if v_event = 'revoked' then
-      return v_current;
+      perform set_config('medicos.access_origin', v_prev_origin, true); return v_current;
     end if;
   end if;
 
@@ -295,7 +296,7 @@ begin
   values (v_doctor, p_patient, null, 'revoked', p_notice_version, 'in_clinic', 'unverified', v_user)
   returning id into v_id;
 
-  return v_id;
+  perform set_config('medicos.access_origin', v_prev_origin, true); return v_id;
 end;
 $$;
 

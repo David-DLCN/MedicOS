@@ -652,7 +652,7 @@ describe.skipIf(!dbAvailable())("A22 · catálogo de las funciones nuevas", () =
       for (const nombre of ["privacy_consent_trust", "privacy_consent_restore_policy", "privacy_consent_revocation_erases", "privacy_consent_current", "privacy_consent_needs_new"]) {
         expect(por.get(nombre)!.sec, nombre).toBe(false);
       }
-      expect(por.get("privacy_consent_revoke")!.cfg).toContain("medicos.access_origin=app");
+      expect((await s.rows<{ src: string }>("select prosrc as src from pg_proc where oid = 'public.privacy_consent_revoke(uuid, text)'::regprocedure"))[0].src).toContain("set_config('medicos.access_origin', 'app', true)");
       const [{ n }] = await s.rows<{ n: number }>("select pronargs::int as n from pg_proc where proname = 'book_appointment' and pronamespace = 'public'::regnamespace");
       expect(n).toBe(11);
     }));

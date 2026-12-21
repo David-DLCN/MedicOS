@@ -349,9 +349,9 @@ language plpgsql
 volatile
 security definer
 set search_path = ''
-set medicos.access_origin = 'public_booking'
 as $$
 declare
+  v_prev_origin text := current_setting('medicos.access_origin', true);
   -- Letras latinas: A-Z, Latin-1 (sin × ni ÷) y Latin Extended-A (ADR 004 §2).
   c_name_re constant text :=
     '^[A-Za-zÀ-ÖØ-öø-ſ][A-Za-zÀ-ÖØ-öø-ſ ''’.-]*$';
@@ -373,6 +373,7 @@ declare
   -- Correo: sin espacios en blanco al inicio ni al final, en minúsculas (como el dominio).
   v_email text := lower(regexp_replace(coalesce(p_email, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g'));
 begin
+  perform set_config('medicos.access_origin', 'public_booking', true);
   if not coalesce(p_privacy_consent, false) then raise exception 'consent_required'; end if;
 
   -- Versión del aviso que mostró la app (ADR 005 §1): null, 'legacy', retirada o desconocida no valen.
@@ -521,7 +522,7 @@ begin
     values (d.id, v_patient, v_appointment, p_privacy_notice_version, 'online_booking');
   end if;
 
-  return v_token;
+  perform set_config('medicos.access_origin', v_prev_origin, true); return v_token;
 end;
 $$;
 

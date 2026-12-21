@@ -585,7 +585,8 @@ describe.skipIf(!dbAvailable())("Alta manual: funciones auxiliares y catálogo",
       expect(f.prosecdef).toBe(true);
       expect(f.provolatile).toBe("v");
       expect(f.pronargs).toBe(6);
-      expect(f.proconfig).toEqual(expect.arrayContaining(['search_path=""', "medicos.access_origin=app"]));
+      expect(f.proconfig).toEqual(expect.arrayContaining(['search_path=""']));
+      expect((await s.rows<{ src: string }>("select prosrc as src from pg_proc where oid = 'public.create_patient(text, text, date, text, text, uuid[])'::regprocedure"))[0].src).toContain("set_config('medicos.access_origin', 'app', true)");
       for (const nombre of ["person_name_normalize", "person_input_error"]) {
         const [p] = await s.rows<{ prosecdef: boolean; provolatile: string; proconfig: string[] }>("select prosecdef, provolatile, proconfig from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace", [nombre]);
         expect(p.prosecdef, nombre).toBe(false);

@@ -252,7 +252,8 @@ describe.skipIf(!dbAvailable())("Altas de pacientes solo por funciones: catálog
       );
       expect(f.prosecdef).toBe(true);
       expect(f.provolatile).toBe("v");
-      expect(f.proconfig).toEqual(expect.arrayContaining(['search_path=""', "medicos.access_origin=app"]));
+      expect(f.proconfig).toEqual(expect.arrayContaining(['search_path=""']));
+      expect((await s.rows<{ src: string }>("select prosrc as src from pg_proc where oid = 'public.load_sample_patients(jsonb)'::regprocedure"))[0].src).toContain("set_config('medicos.access_origin', 'app', true)");
       const rows = await s.rows<{ rol: string; ok: boolean }>(
         `select r as rol, has_function_privilege(r, 'public.load_sample_patients(jsonb)', 'execute') as ok
          from unnest(array['anon', 'authenticated', 'service_role']) as r`,
