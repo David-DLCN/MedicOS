@@ -235,7 +235,8 @@ export const supabaseSource: DataSource = {
     if (error) throw new Error(`record_view failed: ${error.message}`);
   },
   async createPatient(input, acknowledged) {
-    // Only well-formed ids reach the uuid[] cast; RLS makes any id of another practice inert.
+    // Only well-formed ids reach the uuid[] cast; create_patient only compares them with the
+    // session doctor's own records, so an id of another practice is inert.
     // Same cap as create_patient (too_many_acknowledged above 20).
     const confirmed = [...new Set(acknowledged.filter(isUuid))].slice(0, MAX_DUPLICATE_CANDIDATES);
     const db = await createSupabaseServerClient();

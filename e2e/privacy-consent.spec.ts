@@ -18,6 +18,15 @@ const estadoDe = (id: string) =>
 const revocado = dataset.patients.find((p) => estadoDe(p.id).status === "revoked");
 const consiente = dataset.patients.find((p) => estadoDe(p.id).status === "granted");
 if (!revocado || !consiente) throw new Error("el conjunto demo necesita un paciente revocado y uno con consentimiento");
+const sinEventos = dataset.patients.find((p) => !consentimientos.some((c) => c.patientId === p.id));
+// Consentimiento vigente de confianza baja: en línea sin verificar, sin revocación
+// (el heredado lo cubre la unitaria de tests/domain/privacy.test.ts).
+const confianzaBaja = dataset.patients.find((p) => {
+  const eventos = consentimientos.filter((c) => c.patientId === p.id);
+  const actual = consentState(eventos, PRIVACY_CONSENT_RESTORE_POLICY).deciding;
+  return actual !== null && estadoDe(p.id).status === "granted" && actual.verification === "unverified" && actual.channel === "online_booking";
+});
+if (!sinEventos || !confianzaBaja) throw new Error("el conjunto demo necesita un paciente sin eventos y uno con consentimiento de confianza baja");
 const ignorados = estadoDe(revocado.id).ignoredAfterRevocation.length;
 
 async function sinScrollHorizontal(page: Page, donde: string) {
@@ -72,5 +81,42 @@ test.describe("Privacidad y revocación (demo)", () => {
     await page.goto(`/patients/${consiente!.id}?nueva=1`);
     await expect(page.getByRole("status").filter({ hasText: "Ficha creada." })).toBeVisible();
     await expect(page.getByText("Sin consentimiento de privacidad registrado.")).toHaveCount(0);
+  });
+
+  const AVISO = "Sin consentimiento de privacidad registrado.";
+
+  test("aviso ?nueva=1 sin eventos de consentimiento: dice 'Sin consentimiento' y la tarjeta Privacidad coincide", async ({ page }) => {
+    await page.goto(`/patients/${sinEventos!.id}?nueva=1`);
+    await expect(page.getByRole("status").filter({ hasText: "Ficha creada." })).toContainText(AVISO);
+    await expect(page.getByText("Sin consentimiento.", { exact: true })).toBeVisible();
+    await sinScrollHorizontal(page, "aviso sin eventos");
+  });
+
+  test("aviso ?nueva=1 con consentimiento de confianza baja: no dice 'Sin consentimiento' y la tarjeta dice Consintió", async ({ page }) => {
+    await page.goto(`/patients/${confianzaBaja!.id}?nueva=1`);
+    await expect(page.getByRole("status").filter({ hasText: "Ficha creada." })).toBeVisible();
+    await expect(page.getByText(AVISO)).toHaveCount(0);
+    await expect(resumen(page, "Consintió")).toBeVisible();
+  });
+
+  test("aviso ?nueva=1 con revocación vigente: la tarjeta dice Revocó, coherente con el aviso", async ({ page }) => {
+    await page.goto(`/patients/${revocado!.id}?nueva=1`);
+    await expect(page.getByRole("status").filter({ hasText: "Ficha creada." })).toContainText(AVISO);
+    await expect(resumen(page, "Revocó")).toBeVisible();
+  });
+
+  test("sin ?nueva=1 no aparece el aviso 'Ficha creada.' en ningún estado", async ({ page }) => {
+    for (const id of [sinEventos!.id, confianzaBaja!.id, revocado!.id, consiente!.id]) {
+      await page.goto(`/patients/${id}`);
+      await expect(page.getByRole("heading", { name: "Privacidad" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "Ficha creada." })).toHaveCount(0);
+      await expect(page.getByText(AVISO)).toHaveCount(0);
+    }
+  });
+
+  test("con ?nueva=otro valor no aparece el aviso", async ({ page }) => {
+    await page.goto(`/patients/${sinEventos!.id}?nueva=0`);
+    await expect(page.getByRole("heading", { name: "Privacidad" })).toBeVisible();
+    await expect(page.getByText("Ficha creada.")).toHaveCount(0);
   });
 });

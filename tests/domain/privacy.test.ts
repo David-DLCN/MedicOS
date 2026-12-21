@@ -362,3 +362,33 @@ describe("invariante de la purga (A19, propiedades)", () => {
     }
   });
 });
+
+describe("currentConsent: base del aviso 'Ficha creada' (?nueva=1)", () => {
+  const legacy = consent("l", "2026-01-01T00:00:00Z", "granted");
+  const enLinea: PrivacyConsent = { ...consent("o", "2026-01-01T00:00:00Z", "granted"), noticeVersion: PRIVACY_NOTICE_VERSION };
+  const verificado: PrivacyConsent = { ...enLinea, id: "v", verification: "verified" };
+
+  it("un consentimiento vigente de cualquier confianza (heredado, en línea, verificado) no es nulo", () => {
+    expect(currentConsent([legacy])).toBe(legacy);
+    expect(currentConsent([enLinea])).toBe(enLinea);
+    expect(currentConsent([verificado])).toBe(verificado);
+  });
+  it("tras una revocación, las reservas en línea posteriores no lo restauran (sigue nulo)", () => {
+    const revocacion = consent("r", "2026-02-01T00:00:00Z", "revoked");
+    const reserva: PrivacyConsent = { ...enLinea, id: "p", occurredAt: "2026-03-01T00:00:00Z" };
+    const reservaVerificada: PrivacyConsent = { ...verificado, id: "q", occurredAt: "2026-04-01T00:00:00Z" };
+    expect(currentConsent([legacy, revocacion, reserva, reservaVerificada])).toBeNull();
+  });
+  it("coincide con el estado de la tarjeta: nulo si y solo si el estado no es granted", () => {
+    const casos: PrivacyConsent[][] = [
+      [],
+      [legacy],
+      [legacy, consent("r", "2026-02-01T00:00:00Z", "revoked")],
+      [consent("r", "2026-02-01T00:00:00Z", "revoked"), clinicGrant("c", "2026-03-01T00:00:00Z")],
+    ];
+    for (const eventos of casos) {
+      const estado = consentState(eventos, PRIVACY_CONSENT_RESTORE_POLICY);
+      expect(currentConsent(eventos) === null).toBe(estado.status !== "granted");
+    }
+  });
+});

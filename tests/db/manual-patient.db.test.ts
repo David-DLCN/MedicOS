@@ -9,7 +9,8 @@ import {
 
 afterAll(closePool);
 
-// Alta manual de pacientes (T-032, migración manual_patient_creation): create_patient (security invoker),
+// Alta manual de pacientes (T-032, migración manual_patient_creation; T-034 la pasa a security definer
+// y usa las 20 coincidencias más recientes): create_patient,
 // person_input_error y person_name_normalize. Todo con datos ficticios.
 
 const A_PATIENT = "a0000000-0000-4000-8000-000000000004"; // Paciente / Uno Alfa / 1980-05-10 / +528111111111
@@ -281,9 +282,9 @@ describe.skipIf(!dbAvailable())("Alta manual: duplicados probables (misma fecha 
     return asA(
       async (s) => {
         const sinConfirmar = await filas(s, igual);
-        expect(sinConfirmar.map((r) => [r.outcome, r.patient_id])).toEqual([["duplicate", A_PATIENT], ["duplicate", otra]]); // orden created_at, id
+        expect(sinConfirmar.map((r) => [r.outcome, r.patient_id])).toEqual([["duplicate", otra], ["duplicate", A_PATIENT]]); // de la más reciente a la más antigua
         const parcial = await filas(s, { ...igual, ack: [A_PATIENT] });
-        expect(parcial.map((r) => [r.outcome, r.patient_id])).toEqual([["duplicate", A_PATIENT], ["duplicate", otra]]);
+        expect(parcial.map((r) => [r.outcome, r.patient_id])).toEqual([["duplicate", otra], ["duplicate", A_PATIENT]]);
         const total = await filas(s, { ...igual, ack: [A_PATIENT, otra] });
         expect(total).toHaveLength(1);
         expect(total[0].outcome).toBe("created");
@@ -305,6 +306,91 @@ describe.skipIf(!dbAvailable())("Alta manual: duplicados probables (misma fecha 
         for (let i = 0; i < 24; i++) await sembrar(s, A.doctor, { dob: A_DOB, phone: A_PHONE });
       },
     ));
+
+  /** n coincidencias de A_PATIENT, una por minuto, posteriores a la semilla (la última sembrada es la más reciente). */
+  const sembrarCoincidencias = async (s: Session, n: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++) {
+      ids.push(await sembrar(s, A.doctor, { dob: A_DOB, phone: A_PHONE, at: new Date(Date.UTC(2999, 0, 1, 0, i)).toISOString() }));
+    }
+    return ids;
+  };
+
+  it("las 20 devueltas son las más recientes, de la más nueva a la más vieja", () => {
+    let sembradas: string[] = [];
+    return asA(
+      async (s) => {
+        const res = await filas(s, igual);
+        expect(res.map((r) => r.patient_id)).toEqual(sembradas.slice(-20).reverse());
+      },
+      async (s) => {
+        sembradas = await sembrarCoincidencias(s, 25);
+      },
+    );
+  });
+
+  it.each([21, 25])("con %i coincidencias (más la de la semilla), confirmar las 20 mostradas crea la ficha", (n) =>
+    asA(
+      async (s) => {
+        const aviso = await filas(s, igual);
+        expect(aviso).toHaveLength(20);
+        const [r] = await filas(s, { ...igual, ack: aviso.map((a) => a.patient_id) });
+        expect(r.outcome).toBe("created");
+        expect((await bitacora(s, r.patient_id)).map((l) => l.action)).toEqual(["create"]);
+      },
+      async (s) => {
+        await sembrarCoincidencias(s, n);
+      },
+    ));
+
+  it("confirmar 20 coincidencias que no son las mostradas vuelve a avisar y no escribe nada", () => {
+    let sembradas: string[] = [];
+    return asA(
+      async (s) => {
+        const fichas = await pacientesDe(s, A.doctor);
+        // Las 20 más antiguas (A_PATIENT de la semilla es más vieja que las sembradas): no son las mostradas.
+        const viejas = [A_PATIENT, ...sembradas.slice(0, 19)];
+        const res = await filas(s, { ...igual, ack: viejas });
+        expect(res.every((r) => r.outcome === "duplicate")).toBe(true);
+        expect(res.map((r) => r.patient_id)).toEqual(sembradas.slice(-20).reverse());
+        expect(await pacientesDe(s, A.doctor)).toEqual(fichas);
+      },
+      async (s) => {
+        sembradas = await sembrarCoincidencias(s, 25);
+      },
+    );
+  });
+
+  it("con más de 20 coincidencias, confirmar solo 19 de las 20 mostradas sigue avisando y no escribe nada", () =>
+    asA(
+      async (s) => {
+        const fichas = await pacientesDe(s, A.doctor);
+        const aviso = await filas(s, igual);
+        expect(aviso).toHaveLength(20);
+        const res = await filas(s, { ...igual, ack: aviso.slice(1).map((a) => a.patient_id) });
+        expect(res.every((r) => r.outcome === "duplicate")).toBe(true);
+        expect(await pacientesDe(s, A.doctor)).toEqual(fichas);
+      },
+      async (s) => {
+        await sembrarCoincidencias(s, 25);
+      },
+    ));
+
+  it("una coincidencia creada después del aviso entra en las mostradas y vuelve a avisar", () =>
+    asA(async (s) => {
+      // Tras sembrar 25 a mano, el aviso muestra 20.
+      await comoDueno(s, "authenticated", () => sembrarCoincidencias(s, 25));
+      const aviso = await filas(s, igual);
+      expect(aviso).toHaveLength(20);
+      // Otra alta con esos datos llega entre el aviso y la confirmación.
+      const nueva = await comoDueno(s, "authenticated", () => sembrar(s, A.doctor, { dob: A_DOB, phone: A_PHONE, at: "3000-01-01T00:00:00Z" }));
+      const res = await filas(s, { ...igual, ack: aviso.map((a) => a.patient_id) });
+      expect(res.every((r) => r.outcome === "duplicate")).toBe(true);
+      expect(res[0].patient_id).toBe(nueva);
+      // Confirmando lo que ahora se muestra, se crea.
+      const [r] = await filas(s, { ...igual, ack: res.map((a) => a.patient_id) });
+      expect(r.outcome).toBe("created");
+    }));
 
   it("tope de confirmaciones: 20 ids pasan; 21 dan too_many_acknowledged sin escribir ficha ni bitácora", () =>
     asA(async (s) => {
@@ -491,12 +577,12 @@ describe.skipIf(!dbAvailable())("Alta manual: funciones auxiliares y catálogo",
       expect((await s.rows<{ e: string | null }>(q, ["1990-01-01", null]))[0].e).toBe("invalid_birth_date");
     }));
 
-  it("P14 · catálogo: create_patient es invoker, volátil, con search_path vacío y origen app; book_appointment sigue con 11 parámetros", () =>
+  it("P14 · catálogo: create_patient es definer (T-034), volátil, con search_path vacío y origen app; book_appointment sigue con 11 parámetros", () =>
     asOwner(async (s) => {
       const [f] = await s.rows<{ prosecdef: boolean; provolatile: string; proconfig: string[]; pronargs: number }>(
         "select prosecdef, provolatile, proconfig, pronargs from pg_proc where oid = 'public.create_patient(text, text, date, text, text, uuid[])'::regprocedure",
       );
-      expect(f.prosecdef).toBe(false);
+      expect(f.prosecdef).toBe(true);
       expect(f.provolatile).toBe("v");
       expect(f.pronargs).toBe(6);
       expect(f.proconfig).toEqual(expect.arrayContaining(['search_path=""', "medicos.access_origin=app"]));
