@@ -191,30 +191,31 @@ language plpgsql
 volatile
 security definer
 set search_path = ''
-set medicos.access_origin = 'booking_link'
 as $$
 declare
+  v_prev_origin text := current_setting('medicos.access_origin', true);
   a record;
   v_wait integer;
 begin
+  perform set_config('medicos.access_origin', 'booking_link', true);
   select ap.id, ap.status, ap.starts_at, d.booking_notice_minutes into a
   from public.appointments ap join public.doctors d on d.id = ap.doctor_id
   where ap.booking_token = p_token
   for update of ap;
-  if not found then return 'not_found'; end if;
+  if not found then perform set_config('medicos.access_origin', v_prev_origin, true); return 'not_found'; end if;
 
   v_wait := public.link_rate_limit_take('booking_link', a.id);
   if v_wait > 0 then
     raise exception 'rate_limited' using detail = v_wait::text;
   end if;
 
-  if a.status = 'cancelled' then return 'already_cancelled'; end if;
+  if a.status = 'cancelled' then perform set_config('medicos.access_origin', v_prev_origin, true); return 'already_cancelled'; end if;
   if a.status not in ('scheduled', 'confirmed')
      or a.starts_at - make_interval(mins => a.booking_notice_minutes) < now() then
-    return 'too_late';
+    perform set_config('medicos.access_origin', v_prev_origin, true); return 'too_late';
   end if;
   update public.appointments set status = 'cancelled', cancelled_at = now() where id = a.id;
-  return 'cancelled';
+  perform set_config('medicos.access_origin', v_prev_origin, true); return 'cancelled';
 end;
 $$;
 

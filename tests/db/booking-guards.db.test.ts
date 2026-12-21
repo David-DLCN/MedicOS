@@ -937,7 +937,8 @@ describe.skipIf(!dbAvailable())("Catálogo: funciones, tabla e índice de la mig
       );
       expect(f.sec).toBe(true);
       expect(f.cfg).toContain('search_path=""');
-      expect(f.cfg).toContain("medicos.access_origin=public_booking");
+      const [{ src }] = await s.rows<{ src: string }>("select prosrc as src from pg_proc where oid = $1::regprocedure", [firma11]);
+      expect(src).toContain("set_config('medicos.access_origin', 'public_booking', true)");
       expect({ anon: f.a, authenticated: f.b, service_role: f.sr, public: f.pub }).toEqual({ anon: true, authenticated: true, service_role: false, public: false });
       expect(f.v).toBe("v");
     }));

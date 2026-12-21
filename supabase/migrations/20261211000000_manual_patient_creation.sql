@@ -122,9 +122,9 @@ language plpgsql
 volatile
 security invoker
 set search_path = ''
-set medicos.access_origin = 'app'
 as $$
 declare
+  v_prev_origin text := current_setting('medicos.access_origin', true);
   v_doctor uuid := public.current_doctor_id();
   v_time_zone text;
   v_today date;
@@ -137,6 +137,7 @@ declare
   v_id uuid;
   v_created timestamptz;
 begin
+  perform set_config('medicos.access_origin', 'app', true);
   if v_doctor is null then raise exception 'not_allowed'; end if;
 
   -- Zona del consultorio (visible por RLS para el propio médico).
@@ -179,13 +180,14 @@ begin
         and right(regexp_replace(p.phone, '[^0-9]', '', 'g'), 10) = right(p_phone, 10)
       order by p.created_at, p.id
       limit 20;
-    return;
+    perform set_config('medicos.access_origin', v_prev_origin, true); return;
   end if;
 
   insert into public.patients as np (doctor_id, first_name, last_name, date_of_birth, email, phone)
   values (v_doctor, v_first, v_last, p_date_of_birth, v_email, p_phone)
   returning np.id, np.created_at into v_id, v_created;
 
+  perform set_config('medicos.access_origin', v_prev_origin, true);
   return query select 'created'::text, v_id, v_first, v_last, v_created;
 end;
 $$;
