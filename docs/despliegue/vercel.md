@@ -41,6 +41,8 @@ Primero la base, después la app.
 5. En Authentication › URL Configuration pon la *Site URL* con tu dominio y agrega el dominio en
    *Redirect URLs*.
 6. Ahora sí: crea el proyecto en Vercel desde el repositorio y define las variables (sección 2).
+   La región de las funciones ya viene fijada en `vercel.json` (`iad1`, junto a Supabase en
+   `us-east-1`): no la cambies en el panel.
 
 Regla fija: los tiempos máximos de consulta **no** se cambian desde el panel de Supabase. Si hay
 que cambiarlos, se hace con una migración nueva en el repositorio.
@@ -253,13 +255,16 @@ Para el dueño del producto (y su abogado en lo legal):
 
 1. **Plan de Vercel:** ¿Hobby o Pro? ¿Hobby permite uso comercial? ¿Tu plan permite reglas de
    límite de frecuencia y cuántas?
-2. **Región de Supabase:** ¿dónde está o estará el proyecto? Con eso se fija la región de las
-   funciones de Vercel.
+2. ~~**Región de Supabase:** ¿dónde está o estará el proyecto?~~ **Respondida:** Supabase está en
+   `us-east-1`; las funciones de Vercel van en `iad1` (Washington D.C.), fijado en `vercel.json`.
 3. **Dominio:** ¿cuál será? Va en `NEXT_PUBLIC_SITE_URL`, en Supabase y en el aviso de privacidad.
 4. **Vistas previas:** ¿demo (recomendado) o un proyecto de Supabase de pruebas?
-5. **Proyecto de producción:** ¿ya existe? Si sí, ¿qué migraciones tiene aplicadas?
+5. ~~**Proyecto de producción:** ¿ya existe? Si sí, ¿qué migraciones tiene aplicadas?~~
+   **Respondida:** el proyecto de producción es DraftProject y tiene las 13 migraciones hasta
+   `20261214000000_role_statement_timeouts.sql`. Las siguientes se aplican en orden, solo las nuevas.
 6. **Registro de médicos:** ¿abierto o por invitación durante el piloto?
 7. **Correo:** ¿qué proveedor de correo usará Supabase Auth?
 8. **Aviso de privacidad (legal):** el firewall de Vercel procesa la IP de cada visitante para
    contar peticiones (MedicOS no la guarda). ¿Debe el aviso mencionar al proveedor de hosting y de
-   base de datos como encargados, y su ubicación fuera de México? Pregunta para tu abogado.
+   base de datos como encargados, y su ubicación fuera de México (los dos en Estados Unidos, región
+   este)? Pregunta para tu abogado.
