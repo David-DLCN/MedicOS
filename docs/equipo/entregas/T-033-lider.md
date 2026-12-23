@@ -35,3 +35,11 @@
 
 - Si cambia el texto del aviso de privacidad mientras el paciente llena el formulario, tras
   "Actualizar y reintentar" la casilla sigue marcada (ya pasaba antes). ¿Debe volver a marcarla?
+
+## Después del commit
+
+- CI de 8e5f208: `verificar` y `en-vivo` en verde (en vivo 10/10, 0 peticiones a `/auth/v1`).
+- GitHub **no publica** el resumen sha256 del archivo de PostgREST v12.2.3 (release anterior a esa
+  función): el paso avisa y la segunda fuente queda **pendiente**. Opciones: comprobarlo a mano con
+  otra fuente de confianza, o subir a una versión de PostgREST cuyo release sí lo publique.
+- No se pudo borrar la rama remota `claude/qa-t033` (GitHub lo rechazó desde este entorno).
