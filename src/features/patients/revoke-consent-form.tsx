@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { revokePrivacyConsent, type ConsentActionState } from "./actions";
 
 /** "Registrar revocación" with a required confirmation (ADR 006 §4, T-031). Only a record: nothing is deleted. */
@@ -17,7 +18,7 @@ export function RevokeConsentForm({ patientId }: { patientId: string }) {
           Revocación registrada.
         </p>
       ) : open ? (
-        <form action={action} className="space-y-3">
+        <form action={action} onSubmit={submitWithoutReset(action)} className="space-y-3">
           <input type="hidden" name="patientId" value={patientId} />
           <p id={`revoke-help-${patientId}`} className="text-sm text-muted">
             Se <strong className="font-semibold text-foreground">registra</strong> que el paciente revocó su consentimiento.

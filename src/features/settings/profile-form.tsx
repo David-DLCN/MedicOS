@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { Combobox } from "@/components/ui/combobox";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { ISSUER_TAX_REGIMES, TAX_REGIME_LABEL } from "@/features/invoicing/sat-catalogs";
@@ -111,7 +112,7 @@ function ProfileFields({
   }, [state]);
 
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form action={action} onSubmit={submitWithoutReset(action)} noValidate className="space-y-4">
       <Card>
         <CardHeader title="Datos profesionales" />
         <CardContent>

@@ -123,6 +123,7 @@ npm run test:coverage   # cobertura de src/lib/domain
 npm run test:db         # RLS y migraciones contra un Postgres 16 temporal
 npm run test:e2e        # punta a punta con Playwright (compila y usa la demo; falla ante violaciones de CSP).
                         # La primera vez: npx playwright install chromium
+npm run test:e2e:live   # reserva EN VIVO contra una pila local desechable (ver abajo)
 npx tsc --noEmit        # tipos
 npm run lint            # ESLint
 npm run build           # build de producción
@@ -132,6 +133,13 @@ npm run build           # build de producción
 y en las carpetas `bin` habituales. Crea una base temporal, carga un stub de Supabase, aplica todas
 las migraciones y siembra dos consultorios ficticios. Si no encuentra Postgres, omite las pruebas con
 un aviso; con `MEDICOS_REQUIRE_DB=1` falla. Los archivos corren **en serie** (comparten una base).
+
+`npm run test:e2e:live` levanta un Postgres temporal, PostgREST (descargado una vez y verificado por
+sha256) y un proxy local, compila la app en modo en vivo contra ellos y corre `e2e/live/`. Requiere
+Linux x64, Node 22.18 o superior, Postgres 16, `curl`, `xz`, el Chromium de Playwright y los puertos
+3200 y 54321 libres. No usa llaves reales y se niega a correr si hay archivos `.env*` (salvo el de
+ejemplo) o variables de Supabase que apunten fuera del equipo. **Reescribe `.next`**: después, corre
+`npm run build` antes de `npm start`.
 
 **Variables de entorno** (ver `.env.example`; nunca valores en el repositorio):
 
@@ -148,7 +156,7 @@ un aviso; con `MEDICOS_REQUIRE_DB=1` falla. Los archivos corren **en serie** (co
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml), en cada push a `main` y en cada pull request:
 npm 11 y `npm ci`, tipos, lint, `npm test`, `npm run test:db` (con `MEDICOS_REQUIRE_DB=1`, Postgres 16
-de la imagen) y build.
+de la imagen), build y Playwright (demo). Un job aparte, `en-vivo`, corre `npm run test:e2e:live`.
 
 ## Equipo de agentes
 

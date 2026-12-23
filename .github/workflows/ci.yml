@@ -63,3 +63,56 @@ jobs:
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Reserva EN VIVO (T-033): Postgres temporal + PostgREST + build propio, todo local y desechable,
+  # sin secretos. Aparte del job anterior para no pisar su .next (modo demo).
+  en-vivo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install -g npm@11.21.3
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      # Segunda fuente para el sha256 fijado en scripts/live-stack.mjs: el resumen que GitHub
+      # publica del archivo del release. Si no coincide, falla; si GitHub no lo publica, avisa.
+      - name: Comprobar sha256 de PostgREST con GitHub
+        run: |
+          pinned=$(grep -oE 'sha256: "[0-9a-f]{64}"' scripts/live-stack.mjs | grep -oE '[0-9a-f]{64}')
+          published=$(gh api repos/PostgREST/postgrest/releases/tags/v12.2.3 \
+            --jq '.assets[] | select(.name == "postgrest-v12.2.3-linux-static-x64.tar.xz") | .digest // ""')
+          if [ -z "$published" ]; then
+            echo "::warning::GitHub no publica el resumen de este archivo; queda solo el sha256 fijado."
+          elif [ "$published" != "sha256:$pinned" ]; then
+            echo "::error::El sha256 fijado no coincide con el que publica GitHub."; exit 1
+          else
+            echo "sha256 de PostgREST confirmado con GitHub."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # El script descarga PostgREST y comprueba su sha256 antes de ejecutarlo.
+      - name: Punta a punta en vivo
+        run: npm run test:e2e:live
+        env:
+          CI: "true"
+          MEDICOS_REQUIRE_DB: "1"
+
+      # Solo datos ficticios en el reporte. Acción fijada por SHA (v4.6.2).
+      - name: Subir reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report-en-vivo
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore

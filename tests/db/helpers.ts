@@ -1,6 +1,7 @@
 import { Client, Pool, type PoolClient, type QueryResult } from "pg";
 import { inject } from "vitest";
 import { PRIVACY_NOTICE_VERSION } from "../../src/lib/domain/privacy";
+import { B } from "./ids";
 
 export const A = {
   user: "a0000000-0000-4000-8000-0000000000a1",
@@ -8,12 +9,7 @@ export const A = {
   doctor: "a0000000-0000-4000-8000-000000000002",
   slug: "dra-ana-prueba",
 };
-export const B = {
-  user: "b0000000-0000-4000-8000-0000000000b1",
-  clinic: "b0000000-0000-4000-8000-000000000001",
-  doctor: "b0000000-0000-4000-8000-000000000002",
-  slug: "dr-beto-prueba",
-};
+export { B };
 export const C = { user: "c0000000-0000-4000-8000-0000000000c1" };
 
 let pool: Pool | null = null;

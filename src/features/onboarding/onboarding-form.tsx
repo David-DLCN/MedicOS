@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { Combobox } from "@/components/ui/combobox";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { MX_CITY_OPTIONS } from "@/lib/catalogs/mx-locations";
@@ -24,7 +25,7 @@ export function OnboardingForm() {
   const [fullName, setFullName] = useState("");
   const [clinicName, setClinicName] = useState("");
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} onSubmit={submitWithoutReset(action)} className="space-y-4" noValidate>
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <label className="block text-sm font-medium">
           Título

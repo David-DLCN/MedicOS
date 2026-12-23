@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { HORIZON_OPTIONS, NOTICE_OPTIONS, WEEKDAYS, type DoctorWebsite } from "@/lib/domain/booking";
 import { cn } from "@/lib/utils";
 import type { FormState } from "./actions";
@@ -182,7 +183,7 @@ function WebsiteFields({
   }, [state]);
 
   return (
-    <form action={action} noValidate className="space-y-4">
+    <form action={action} onSubmit={submitWithoutReset(action)} noValidate className="space-y-4">
       <Card>
         <CardHeader title="Lo que ven tus pacientes" />
         <CardContent className="space-y-4">

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:db": "vitest run --config vitest.db.config.mts",
-    "test:e2e": "next build && playwright test"
+    "test:e2e": "next build && playwright test",
+    "test:e2e:live": "node scripts/live-stack.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

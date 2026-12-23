@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { cn } from "@/lib/utils";
 import { bookAppointment, type BookingFormState } from "./actions";
@@ -99,7 +100,7 @@ export function BookingForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} noValidate className="space-y-4">
+    <form ref={formRef} action={action} onSubmit={submitWithoutReset(action)} noValidate className="space-y-4">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="typeId" value={typeId} />
       <input type="hidden" name="startsAt" value={startsAt} />

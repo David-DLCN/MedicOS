@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { Pencil, Plus, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { submitWithoutReset } from "@/components/ui/submit-without-reset";
 import { MODALITY_LABEL } from "@/features/appointments/labels";
 import type { ConsultationType } from "@/lib/domain/types";
 import { formatAmount, formatMoney, formatNumber, formatShare } from "@/lib/format";
@@ -34,7 +35,7 @@ function TypeForm({ type, onDone }: { type?: ConsultationType; onDone: () => voi
   }, [state.ok, onDone]);
 
   return (
-    <form action={action} noValidate className="grid grid-cols-1 gap-3 rounded-lg bg-surface-muted p-4 sm:grid-cols-6">
+    <form action={action} onSubmit={submitWithoutReset(action)} noValidate className="grid grid-cols-1 gap-3 rounded-lg bg-surface-muted p-4 sm:grid-cols-6">
       {type ? <input type="hidden" name="id" value={type.id} /> : null}
       <label className="text-sm font-medium sm:col-span-3">
         Nombre

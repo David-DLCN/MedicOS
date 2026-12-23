@@ -9,6 +9,8 @@ const PORT = 3100;
 
 export default defineConfig({
   testDir: "./e2e",
+  // La reserva en vivo tiene su propia configuración (playwright.live.config.ts).
+  testIgnore: "live/**",
   fullyParallel: false,
   workers: 1,
   retries: 0,
