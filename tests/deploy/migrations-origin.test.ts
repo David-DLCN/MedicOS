@@ -106,6 +106,7 @@ describe("migraciones: origen de la bitácora (medicos.access_origin)", () => {
         "book_appointment",
         "cancel_booking",
         "create_patient",
+        "load_sample_data",
         "load_sample_patients",
         "privacy_consent_revoke",
       ]),

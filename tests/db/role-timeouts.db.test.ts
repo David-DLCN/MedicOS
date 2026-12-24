@@ -1,6 +1,7 @@
 // T-027: tiempo máximo por consulta por rol (migración 20261214000000, ADR 007).
 import { Client } from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
+import { SAMPLE_TYPE_NAMES, buildSampleData } from "@/features/onboarding/sample-rows";
 import { A, B, as, asOwner, bookingArgs, closePool, dbAvailable, futureWednesday, widenBookingHorizon, type Actor, type Session } from "./helpers";
 
 afterAll(closePool);
@@ -73,23 +74,35 @@ describe.skipIf(!dbAvailable())("Tiempo máximo por consulta por rol", () => {
       await s.query("select * from public.self_invoice_context(gen_random_uuid())");
     }));
 
-  it("el alta de pacientes y la carga de ejemplos terminan dentro del tiempo del médico", () =>
+  it("el alta de pacientes y la carga completa de ejemplos terminan dentro del tiempo del médico", () =>
     withRoleTimeout(
       { role: "authenticated", sub: A.user },
       async (s) => {
-        // 150 fichas ficticias en el consultorio vacío (la carga exige que no haya pacientes).
-        const rows = Array.from({ length: 150 }, (_, i) => ({
-          key: crypto.randomUUID(),
-          first_name: "Muestra",
-          last_name: "Ficticia",
-          date_of_birth: "1980-01-01",
-          email: "muestra@example.com",
-          phone: `+52 81 0000 ${String(i + 1).padStart(4, "0")}`,
-          created_at: new Date(Date.now() - 86_400_000).toISOString(),
-        }));
-        expect(await s.rows("select * from public.load_sample_patients($1::jsonb)", [JSON.stringify(rows)])).toHaveLength(150);
+        // El juego real completo (fichas, citas, cobros y facturas, con su bitácora) en una sola
+        // llamada, como lo manda la app. Si no cupiera, se reduce el juego, no el tope.
+        const juego = buildSampleData({ now: new Date(), timeZone: "America/Monterrey" });
+        const inicio = performance.now();
+        const [r] = await s.rows("select * from public.load_sample_data($1::jsonb)", [JSON.stringify(juego)]);
+        const ms = performance.now() - inicio;
+        expect(r).toEqual({
+          patients: juego.patients.length,
+          appointments: juego.appointments.length,
+          transactions: juego.transactions.length,
+          invoices: juego.invoices.length,
+        });
+        // Margen: en este equipo debe quedar muy por debajo de los 8 s del rol.
+        expect(ms).toBeLessThan(4000);
         await s.query("select * from public.create_patient('Nuevo', 'Ficticio', '2000-01-01', '+528155550904', '', '{}')");
       },
-      (s) => s.query("delete from public.patients where doctor_id = $1", [A.doctor]),
+      async (s) => {
+        // Consultorio vacío y con los tipos de consulta que crea el alta (los que usa el juego).
+        await s.query("delete from public.patients where doctor_id = $1", [A.doctor]);
+        for (const name of SAMPLE_TYPE_NAMES) {
+          await s.query(
+            "insert into public.consultation_types (doctor_id, name, duration_minutes, price_amount) values ($1, $2, 30, 90000)",
+            [A.doctor, name],
+          );
+        }
+      },
     ));
 });

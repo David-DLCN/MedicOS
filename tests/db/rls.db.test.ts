@@ -15,8 +15,10 @@ type Spec = {
   /** Columna y valor para una edición inocua. */
   edit: [string, unknown];
   insert: (doctor: string, owner: "a" | "b") => { sql: string; params: unknown[] };
-  /** Sin insert directo (T-034): las altas van solo por funciones. */
+  /** Sin insert directo (T-034 y T-036): las altas van solo por funciones. */
   insertViaFunctionsOnly?: boolean;
+  /** Sin ninguna columna editable para la app (facturas, T-036): `edit` falla por permiso. */
+  readOnly?: boolean;
 };
 
 const tenantTables: Spec[] = [
@@ -49,6 +51,7 @@ const tenantTables: Spec[] = [
     ownId: id("a", "000000000005"),
     otherId: id("b", "000000000005"),
     edit: ["status", "cancelled"],
+    insertViaFunctionsOnly: true,
     insert: (doctor, o) => ({
       sql: `insert into public.appointments (doctor_id, patient_id, consultation_type_id, starts_at, ends_at)
             values ($1, $2, $3, '2027-03-01 16:00+00', '2027-03-01 16:30+00')`,
@@ -61,6 +64,7 @@ const tenantTables: Spec[] = [
     ownId: id("a", "000000000006"),
     otherId: id("b", "000000000006"),
     edit: ["status", "refunded"],
+    insertViaFunctionsOnly: true,
     // Usa la cita extra 0205 que crea `conCitaLibre`.
     insert: (doctor, o) => ({
       sql: `insert into public.transactions (doctor_id, appointment_id, patient_id, amount, status, method)
@@ -74,6 +78,8 @@ const tenantTables: Spec[] = [
     ownId: id("a", "000000000007"),
     otherId: id("b", "000000000007"),
     edit: ["folio", "A-9999"],
+    insertViaFunctionsOnly: true,
+    readOnly: true,
     // Usa la transacción extra 0206 que crea `conCitaLibre`.
     insert: (doctor, o) => ({
       sql: `insert into public.invoices (doctor_id, transaction_id, patient_id, folio, uuid, receiver_rfc, receiver_name,
@@ -196,7 +202,7 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
         expect(rows).toEqual([]);
       }));
 
-    it("el médico A puede crear (salvo pacientes: solo por funciones) y editar filas propias", () =>
+    it("el médico A puede crear (salvo lo que va solo por funciones) y editar (salvo facturas) filas propias", () =>
       asA(
         async (s) => {
           const ins = spec.insert(A.doctor, "a");
@@ -206,8 +212,12 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
             expect((await s.query(ins.sql, ins.params)).rowCount).toBe(1);
           }
           const [col, value] = spec.edit;
-          const upd = await s.query(`update public.${spec.table} set ${col} = $1 where id = $2`, [value, spec.ownId]);
-          expect(upd.rowCount).toBe(1);
+          const sql = `update public.${spec.table} set ${col} = $1 where id = $2`;
+          if (spec.readOnly) {
+            expect(await errorOf(s, sql, [value, spec.ownId])).toMatch(/permission denied/);
+          } else {
+            expect((await s.query(sql, [value, spec.ownId])).rowCount).toBe(1);
+          }
         },
         conCitaLibre,
       ));
@@ -222,8 +232,12 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
     it("el médico A no puede editar filas de otro médico", () =>
       asA(async (s) => {
         const [col, value] = spec.edit;
-        const r = await s.query(`update public.${spec.table} set ${col} = $1 where id = $2`, [value, spec.otherId]);
-        expect(r.rowCount).toBe(0);
+        const sql = `update public.${spec.table} set ${col} = $1 where id = $2`;
+        if (spec.readOnly) {
+          expect(await errorOf(s, sql, [value, spec.otherId])).toMatch(/permission denied/);
+        } else {
+          expect((await s.query(sql, [value, spec.otherId])).rowCount).toBe(0);
+        }
       }));
 
     it("el médico A no puede borrar filas de otro médico", () =>
@@ -238,12 +252,13 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
     it("el médico A no puede pasar una fila suya al otro consultorio", () =>
       asA(async (s) => {
         const msg = await errorOf(s, `update public.${spec.table} set doctor_id = $1 where id = $2`, [B.doctor, spec.ownId]);
-        // patients: doctor_id no está entre las columnas editables (T-034), falla por permiso.
+        // patients, citas, cobros y facturas: doctor_id no está entre las columnas editables (T-034, T-036).
         expect(msg).toMatch(spec.insertViaFunctionsOnly ? /permission denied/ : /row-level security/);
       }));
   });
 
-  it("una cita no puede apuntar al paciente de otro médico", () =>
+  // La llave foránea que lo impide se prueba como dueño en cross-references.db.test.ts.
+  it("el médico no puede crear una cita directamente, tampoco con el paciente de otro médico", () =>
     asA(async (s) => {
       const msg = await errorOf(
         s,
@@ -251,7 +266,7 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
          values ($1, $2, $3, '2027-03-01 16:00+00', '2027-03-01 16:30+00')`,
         [A.doctor, id("b", "000000000004"), id("a", "000000000003")],
       );
-      expect(msg).toMatch(/foreign key/);
+      expect(msg).toMatch(/permission denied/);
     }));
 
   it("el médico A puede borrar un evento de calendario propio", () =>
@@ -270,9 +285,16 @@ describe.skipIf(!dbAvailable())("RLS: un médico solo ve y edita lo de su consul
 });
 
 describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", () => {
+  // Sin privilegio de lectura para anon (T-036): fichas, citas, cobros y facturas.
+  const SIN_SELECT_ANON = ["patients", "appointments", "transactions", "invoices"];
+
   it.each(allTables)("anon no lee %s directamente", (table) =>
     asAnon(async (s) => {
-      // Sin permiso de tabla sería "permission denied"; aquí el mecanismo es RLS (0 filas).
+      if (SIN_SELECT_ANON.includes(table)) {
+        expect(await errorOf(s, `select * from public.${table}`)).toMatch(/permission denied/);
+        return;
+      }
+      // En el resto el mecanismo es RLS (0 filas).
       const r = await s.try(`select * from public.${table}`);
       expect(r.ok && r.res.rowCount === 0, `anon debe ver 0 filas por RLS en ${table}`).toBe(true);
     }),
@@ -286,9 +308,11 @@ describe.skipIf(!dbAvailable())("RLS: un visitante sin sesión no lee tablas", (
         expect(await errorOf(s, `delete from public.${table}`)).toMatch(/permission denied/);
         return;
       }
-      if (table === "patients") {
-        // T-034 retira UPDATE a anon en patients: falla por permiso; el borrado sigue acotado por RLS.
-        expect(await errorOf(s, `update public.${table} set first_name = first_name`)).toMatch(/permission denied/);
+      if (SIN_SELECT_ANON.includes(table)) {
+        // T-034 y T-036 retiran UPDATE, SELECT y DELETE a anon: falla por permiso.
+        expect(await errorOf(s, `update public.${table} set id = id`)).toMatch(/permission denied/);
+        expect(await errorOf(s, `delete from public.${table}`)).toMatch(/permission denied/);
+        return;
       } else {
         const upd = await s.try(`update public.${table} set id = id`);
         expect(upd.ok && upd.res.rowCount === 0, `anon debe afectar 0 filas por RLS en ${table}`).toBe(true);

@@ -1,7 +1,8 @@
 /**
- * Builds the rows that load the fictional demo dataset into a real practice. Patient ids are
- * sample keys only: the database creates the real ids (`load_sample_patients`) and
- * `withPatientIds` rewrites patient_id in the other tables.
+ * Builds the fictional demo dataset that `load_sample_data` loads into a real, empty practice.
+ * Rows carry sample keys (the demo ids) and references by key, never database ids or the doctor:
+ * the database creates every id, resolves consultation types by name and takes the patient of a
+ * payment or invoice from its appointment or payment.
  * Pure (no database access) so it can be tested against Postgres directly.
  *
  * Dates move to the current week (whole weeks, so weekdays stay the same) and
@@ -15,27 +16,83 @@ import { DEMO_TIME_ZONE, type TimeZone } from "@/lib/domain/time-zones";
 import { generateDataset } from "@/lib/data/mock/generate";
 import { generateSampleInvoices } from "@/lib/data/mock/invoices";
 import { consultationTypes as sampleTypes } from "@/lib/data/mock/seed";
+import type { AppointmentStatus, BookingChannel, ConsultationModality, PaymentMethod, PaymentStatus } from "@/lib/domain/types";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type SampleTable = "patients" | "appointments" | "transactions" | "invoices";
+/** Mirrors of the limits in `load_sample_data` (the demo dataset is well below each one). */
+export const SAMPLE_LIMITS = { patients: 200, appointments: 2500, transactions: 2000, invoices: 800 } as const;
 
-/** Mirror of the limit in `load_sample_patients` (the demo dataset has 150 patients). */
-export const SAMPLE_PATIENT_MAX = 200;
+export interface SamplePatientRow {
+  key: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  email: string;
+  phone: string;
+  created_at: string;
+}
 
-export function buildSampleRows(input: {
-  doctorId: string;
-  /** Consultation type ids of the practice, by name (created at onboarding). */
-  typeIdByName: Map<string, string>;
+export interface SampleAppointmentRow {
+  key: string;
+  patient_key: string;
+  /** Name of one of the practice's consultation types (created at onboarding). */
+  consultation_type: string;
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  modality: ConsultationModality;
+  channel: BookingChannel;
+  external_booking_id: string | null;
+  reminder_sent_at: string | null;
+  reminder_confirmed_at: string | null;
+}
+
+export interface SampleTransactionRow {
+  key: string;
+  appointment_key: string;
+  /** Minor units (centavos). */
+  amount: number;
+  status: PaymentStatus;
+  method: PaymentMethod;
+  created_at: string;
+  settled_at: string | null;
+}
+
+export interface SampleInvoiceRow {
+  key: string;
+  transaction_key: string;
+  folio: string;
+  uuid: string;
+  issued_at: string;
+  receiver_rfc: string;
+  receiver_name: string;
+  receiver_tax_regime: string;
+  receiver_postal_code: string;
+  receiver_cfdi_use: string;
+  receiver_email: string;
+  subtotal_amount: number;
+  isr_withheld: number;
+}
+
+/** The single argument of `load_sample_data`. */
+export interface SampleData {
+  patients: SamplePatientRow[];
+  appointments: SampleAppointmentRow[];
+  transactions: SampleTransactionRow[];
+  invoices: SampleInvoiceRow[];
+}
+
+/** Names of the consultation types the sample appointments use. */
+export const SAMPLE_TYPE_NAMES: readonly string[] = sampleTypes.map((type) => type.name);
+
+export function buildSampleData(input: {
   now: Date;
   /** Clinic time zone (`clinics.time_zone`). */
   timeZone: TimeZone;
-}): [SampleTable, Record<string, unknown>[]][] {
-  const { doctorId, typeIdByName, now, timeZone } = input;
-  const typeId = (sampleTypeId: string) => {
-    const name = sampleTypes.find((type) => type.id === sampleTypeId)?.name ?? "";
-    return typeIdByName.get(name);
-  };
+}): SampleData {
+  const { now, timeZone } = input;
+  const typeName = (sampleTypeId: string) => sampleTypes.find((type) => type.id === sampleTypeId)?.name ?? "";
 
   const dataset = generateDataset();
   const invoices = generateSampleInvoices(dataset.transactions, dataset.patients);
@@ -43,115 +100,78 @@ export function buildSampleRows(input: {
   // Whole weeks, rounded down: the dataset's "today" never lands in the future,
   // so no appointment marked as completed appears after the real now.
   const weeks = Math.floor((now.getTime() - DEMO_NOW.getTime()) / WEEK_MS) * WEEK_MS;
-  const shift = (value: string | null | undefined) => {
-    if (!value) return null;
+  const shift = (value: string): string => {
     const moved = Date.parse(value) + weeks;
     const subMinute = ((moved % 60_000) + 60_000) % 60_000;
     const clinicTime = fromWallClock(wallClock(new Date(moved), DEMO_TIME_ZONE), timeZone);
     return new Date(clinicTime.getTime() + subMinute).toISOString();
   };
-
-  const notAfter = (value: string | null, limit: Date) =>
-    value && Date.parse(value) > limit.getTime() ? limit.toISOString() : value;
-
-  const ids = new Map<string, string>();
-  const idFor = (mockId: string) => {
-    let id = ids.get(mockId);
-    if (!id) {
-      id = crypto.randomUUID();
-      ids.set(mockId, id);
-    }
-    return id;
+  // Things that already happened (sign-up, reminders, payments, invoices) never after `now`:
+  // the clinic's zone can move the demo clock a few hours forward, and `load_sample_data`
+  // rejects them in the future.
+  const past = (value: string): string => {
+    const moved = shift(value);
+    return Date.parse(moved) > now.getTime() ? now.toISOString() : moved;
   };
+  const pastOrNull = (value: string | null | undefined) => (value ? past(value) : null);
 
-  return [
-    [
-      "patients",
-      dataset.patients.map((p) => ({
-        id: idFor(p.id),
-        doctor_id: doctorId,
-        first_name: p.firstName,
-        last_name: p.lastName,
-        date_of_birth: p.dateOfBirth,
-        email: p.email,
-        phone: p.phone,
-        // Never after `now`: the clinic's zone can move the demo clock a few hours forward,
-        // and `load_sample_patients` rejects a record created in the future.
-        created_at: notAfter(shift(p.createdAt), now),
-      })),
-    ],
-    [
-      "appointments",
-      dataset.appointments.map((a) => ({
-        id: idFor(a.id),
-        doctor_id: doctorId,
-        patient_id: idFor(a.patientId),
-        consultation_type_id: typeId(a.consultationTypeId),
-        starts_at: shift(a.startsAt),
-        ends_at: shift(a.endsAt),
-        status: a.status,
-        modality: a.modality,
-        channel: a.channel,
-        external_booking_id: a.externalBookingId ?? null,
-        reminder_sent_at: shift(a.reminder?.sentAt),
-        reminder_confirmed_at: shift(a.reminder?.confirmedAt),
-      })),
-    ],
-    [
-      "transactions",
-      dataset.transactions.map((t) => ({
-        id: idFor(t.id),
-        doctor_id: doctorId,
-        appointment_id: idFor(t.appointmentId),
-        patient_id: idFor(t.patientId),
-        amount: t.amount.amount,
-        currency: t.amount.currency,
-        status: t.status,
-        method: t.method,
-        created_at: shift(t.createdAt),
-        settled_at: shift(t.settledAt),
-      })),
-    ],
-    [
-      "invoices",
-      invoices.map((i) => ({
-        doctor_id: doctorId,
-        transaction_id: idFor(i.transactionId),
-        patient_id: idFor(i.patientId),
-        folio: i.folio,
-        uuid: i.uuid,
-        issued_at: shift(i.issuedAt),
-        receiver_rfc: i.receiver.rfc,
-        receiver_name: i.receiver.name,
-        receiver_tax_regime: i.receiver.taxRegime,
-        receiver_postal_code: i.receiver.postalCode,
-        receiver_cfdi_use: i.receiver.cfdiUse,
-        receiver_email: i.receiver.email,
-        subtotal_amount: i.subtotal.amount,
-        currency: i.subtotal.currency,
-        isr_withheld: i.isrWithheld,
-      })),
-    ],
-  ];
+  return {
+    patients: dataset.patients.map((p) => ({
+      key: p.id,
+      first_name: p.firstName,
+      last_name: p.lastName,
+      date_of_birth: p.dateOfBirth,
+      email: p.email,
+      phone: p.phone,
+      created_at: past(p.createdAt),
+    })),
+    appointments: dataset.appointments.map((a) => ({
+      key: a.id,
+      patient_key: a.patientId,
+      consultation_type: typeName(a.consultationTypeId),
+      starts_at: shift(a.startsAt),
+      ends_at: shift(a.endsAt),
+      status: a.status,
+      modality: a.modality,
+      channel: a.channel,
+      external_booking_id: a.externalBookingId ?? null,
+      reminder_sent_at: pastOrNull(a.reminder?.sentAt),
+      reminder_confirmed_at: pastOrNull(a.reminder?.confirmedAt),
+    })),
+    transactions: dataset.transactions.map((t) => ({
+      key: t.id,
+      appointment_key: t.appointmentId,
+      amount: t.amount.amount,
+      status: t.status,
+      method: t.method,
+      created_at: past(t.createdAt),
+      settled_at: pastOrNull(t.settledAt),
+    })),
+    invoices: invoices.map((i) => ({
+      key: i.id,
+      transaction_key: i.transactionId,
+      folio: i.folio,
+      uuid: i.uuid,
+      issued_at: past(i.issuedAt),
+      receiver_rfc: i.receiver.rfc,
+      receiver_name: i.receiver.name,
+      receiver_tax_regime: i.receiver.taxRegime,
+      receiver_postal_code: i.receiver.postalCode,
+      receiver_cfdi_use: i.receiver.cfdiUse,
+      receiver_email: i.receiver.email,
+      subtotal_amount: i.subtotal.amount,
+      isr_withheld: i.isrWithheld,
+    })),
+  };
 }
 
-/**
- * Rows with patient_id rewritten from the sample key to the id the database created
- * (`load_sample_patients`); null if one has no match. Rows without patient_id stay as they are.
- */
-export function withPatientIds(
-  rows: Record<string, unknown>[],
-  patientIds: Map<string, string>,
-): Record<string, unknown>[] | null {
-  const linked: Record<string, unknown>[] = [];
-  for (const row of rows) {
-    if (!("patient_id" in row)) {
-      linked.push(row);
-      continue;
-    }
-    const id = typeof row.patient_id === "string" ? patientIds.get(row.patient_id) : undefined;
-    if (!id) return null;
-    linked.push({ ...row, patient_id: id });
-  }
-  return linked;
+/** True if every array is within the limits `load_sample_data` accepts. */
+export function withinSampleLimits(data: SampleData): boolean {
+  return (
+    data.patients.length >= 1 &&
+    data.patients.length <= SAMPLE_LIMITS.patients &&
+    data.appointments.length <= SAMPLE_LIMITS.appointments &&
+    data.transactions.length <= SAMPLE_LIMITS.transactions &&
+    data.invoices.length <= SAMPLE_LIMITS.invoices
+  );
 }

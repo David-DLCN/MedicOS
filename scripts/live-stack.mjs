@@ -157,13 +157,16 @@ async function waitFor(label, url, child) {
   throw new Error(`${label} no respondió a tiempo.`);
 }
 
-/** Token HS256 con el rol anónimo (la clave "anon" de esta corrida). */
-function anonKey(secret) {
+/** Token HS256 firmado con el secreto de esta corrida. */
+function localToken(secret, claims) {
   const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ role: "anon", iss: "medicos-live-test", iat: now, exp: now + 2 * 3600 })}`;
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({ ...claims, iss: "medicos-live-test", iat: now, exp: now + 2 * 3600 })}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }
+
+/** Usuario ficticio con sesión para llamar la API de datos como `authenticated` (e2e/live/sample-data.spec.ts). */
+const SAMPLE_USER = "e0000000-0000-4000-8000-0000000000e1";
 
 /** Imita lo que la app pide a Supabase: la API de datos, y de Auth solo lo mínimo. */
 function startProxy(restPort) {
@@ -217,7 +220,7 @@ async function main() {
   });
 
   const secret = randomBytes(48).toString("base64url");
-  const key = anonKey(secret);
+  const key = localToken(secret, { role: "anon" });
 
   const restPort = await freePort();
   const rest = start(postgrestBin, [], {
@@ -262,7 +265,16 @@ async function main() {
   console.log("[live] Playwright");
   const playwright = join(ROOT, "node_modules/@playwright/test/cli.js");
   const code = await run(process.execPath, [playwright, "test", "-c", "playwright.live.config.ts", ...process.argv.slice(2)], {
-    env: { ...env, MEDICOS_LIVE_DB: JSON.stringify(conn) },
+    env: {
+      ...env,
+      MEDICOS_LIVE_DB: JSON.stringify(conn),
+      MEDICOS_LIVE_API: JSON.stringify({
+        url: SUPABASE_URL,
+        anonKey: key,
+        userId: SAMPLE_USER,
+        userToken: localToken(secret, { role: "authenticated", sub: SAMPLE_USER }),
+      }),
+    },
   });
   console.log(`[live] peticiones a /auth/v1 rechazadas: ${counters.auth}`);
   return code;

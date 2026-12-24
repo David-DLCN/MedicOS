@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { A, asA, closePool, dbAvailable, errorOf, type Session } from "./helpers";
+import { A, as, asA, closePool, dbAvailable, errorOf, type Session } from "./helpers";
 
 afterAll(closePool);
 
@@ -51,6 +51,12 @@ const txInsert = (apptId: string, patientId: string) => ({
 
 const FK = /violates foreign key constraint/;
 
+// Desde T-036 la app no inserta citas, cobros ni facturas y no edita sus referencias: solo las
+// funciones security definer escriben esas columnas, y corren como dueño. Por eso las llaves
+// foráneas se prueban como dueño de la base (sin RLS ni permisos de por medio): son la última
+// defensa aunque una función tuviera un error.
+const comoDueno = <T>(fn: (s: Session) => Promise<T>) => as({ role: "postgres" }, fn, escenario);
+
 describe.skipIf(!dbAvailable())("Referencias cruzadas: un registro no puede apuntar a datos de otro consultorio", () => {
   describe("al crear", () => {
     const cases: [string, () => { sql: string; params: unknown[] }][] = [
@@ -62,17 +68,24 @@ describe.skipIf(!dbAvailable())("Referencias cruzadas: un registro no puede apun
       ["una factura no puede apuntar al paciente de otro médico", () => invoiceInsert(own.tx, foreign.patient)],
     ];
     it.each(cases)("%s", (_name, build) =>
-      asA(async (s) => {
+      comoDueno(async (s) => {
         const q = build();
         expect(await errorOf(s, q.sql, q.params)).toMatch(FK);
-      }, escenario),
+      }),
     );
 
     it("con referencias propias las mismas altas sí funcionan", () =>
-      asA(async (s) => {
+      comoDueno(async (s) => {
         for (const q of [apptInsert(own.patient, own.type), txInsert(own.appt, own.patient), invoiceInsert(own.tx, own.patient)]) {
           const r = await s.query(q.sql, q.params);
           expect(r.rowCount).toBe(1);
+        }
+      }));
+
+    it("el médico no puede hacer esas altas directamente (van solo por funciones)", () =>
+      asA(async (s) => {
+        for (const q of [apptInsert(own.patient, own.type), txInsert(own.appt, own.patient), invoiceInsert(own.tx, own.patient)]) {
+          expect(await errorOf(s, q.sql, q.params)).toMatch(/permission denied/);
         }
       }, escenario));
   });
@@ -92,11 +105,17 @@ describe.skipIf(!dbAvailable())("Referencias cruzadas: un registro no puede apun
       invoices: id("a", "000000000007"),
     };
     it.each(cases)("%s", (_name, table, column, value) =>
-      asA(async (s) => {
+      comoDueno(async (s) => {
         const msg = await errorOf(s, `update public.${table} set ${column} = $1 where id = $2`, [value, ownRow[table]]);
         expect(msg).toMatch(FK);
-      }, escenario),
+      }),
     );
+
+    it("el médico sí puede cambiar el tipo de consulta de su cita, pero no a uno de otro médico", () =>
+      asA(async (s) => {
+        expect(await errorOf(s, "update public.appointments set consultation_type_id = $1 where id = $2", [foreign.type, own.appt])).toMatch(FK);
+        expect((await s.query("update public.appointments set consultation_type_id = $1 where id = $2", [own.type, own.appt])).rowCount).toBe(1);
+      }, escenario));
   });
 
   describe("en el catálogo", () => {

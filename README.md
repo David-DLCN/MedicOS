@@ -91,6 +91,7 @@ Migraciones en [`supabase/migrations/`](supabase/migrations), en este orden:
 | `20261212000000_privacy_consent_trust` | Confianza de cada consentimiento, estado vigente, revocación desde el panel y purga según confianza ([ADR 006](docs/equipo/decisiones/006-confianza-y-revocacion-del-consentimiento.md), T-031 fase A) |
 | `20261213000000_patient_insert_via_functions` | Altas de `patients` solo por función (T-034): sin `insert` directo para `authenticated`/`anon`; `create_patient` pasa a `security definer`; `load_sample_patients` para los datos de ejemplo; `update` de `patients` solo en nombre, apellido, nacimiento, correo y celular |
 | `20261214000000_role_statement_timeouts` | Tiempo máximo por consulta por rol ([ADR 007](docs/equipo/decisiones/007-proteccion-en-el-borde.md)): `anon` **3 s**, `authenticated` **8 s**; no toca `service_role` ni `postgres` |
+| `20261215000000_sample_data_and_record_permissions` | Citas, cobros y facturas sin `insert` directo y con `update` por columna (T-036); `anon` sin privilegios en las tablas clínicas; `load_sample_data` carga los ejemplos de todas las tablas en una transacción (reemplaza a `load_sample_patients`); `current_doctor_id()` con `search_path` vacío |
 
 - **RLS en todas las tablas.** El médico solo edita las columnas que la app escribe; una columna nueva
   exige ampliar el `grant` en una migración nueva.

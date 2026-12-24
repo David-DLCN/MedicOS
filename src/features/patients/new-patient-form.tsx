@@ -6,6 +6,7 @@ import { Info, UserPlus } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PhoneInput } from "@/components/ui/phone-input";
 import type { PersonField } from "@/lib/domain/booking-input";
+import { MAX_DUPLICATE_CANDIDATES } from "@/lib/domain/patient-input";
 import type { TimeZone } from "@/lib/domain/time-zones";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,14 @@ const inputClass =
   "mt-1 h-11 w-full rounded-lg border bg-surface px-3 text-sm focus:border-primary focus:outline-2 focus:outline-primary/20";
 
 const DEMO_MESSAGE = "Es una demostración: la ficha no se guardó.";
+
+/** The query returns at most MAX_DUPLICATE_CANDIDATES: at the limit there may be more. */
+function duplicatesTitle(count: number): string {
+  const match = "con este celular y fecha de nacimiento";
+  if (count >= MAX_DUPLICATE_CANDIDATES)
+    return `Hay al menos ${MAX_DUPLICATE_CANDIDATES} fichas ${match}. Se muestran las más recientes.`;
+  return `Ya hay ${count} ${count === 1 ? "ficha" : "fichas"} ${match}.`;
+}
 
 function FormField({
   id,
@@ -194,9 +203,7 @@ export function NewPatientForm({
             className="flex items-start gap-2 text-sm font-medium"
           >
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {duplicates.length === 1
-              ? "Ya hay 1 ficha con este celular y fecha de nacimiento."
-              : `Ya hay ${duplicates.length} fichas con este celular y fecha de nacimiento.`}
+            {duplicatesTitle(duplicates.length)}
           </p>
           <ul className="mt-2 space-y-1 pl-6 text-sm">
             {duplicates.map((candidate) => (

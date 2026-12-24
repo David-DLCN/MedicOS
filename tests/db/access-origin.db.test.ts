@@ -181,17 +181,43 @@ const una = async <T>(s: Session, sql: string, params: unknown[] = []) => {
   return r.res.rows[0] as T;
 };
 
-const fichaEjemplo = () => [
-  {
-    key: "ejemplo-1",
-    first_name: "Lucía",
-    last_name: "Ejemplo Ficticio",
-    date_of_birth: "1988-02-14",
-    email: "lucia@example.com",
-    phone: "+52 81 0000 0001",
-    created_at: new Date(Date.now() - 86_400_000).toISOString(),
-  },
-];
+/** Juego de ejemplo mínimo (ficha, cita, cobro pagado y factura) con un tipo sembrado de A. */
+const juegoEjemplo = (ficha: Record<string, unknown> = {}) => {
+  const hace = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+  return {
+    patients: [
+      {
+        key: "ejemplo-1",
+        first_name: "Lucía",
+        last_name: "Ejemplo Ficticio",
+        date_of_birth: "1988-02-14",
+        email: "lucia@example.com",
+        phone: "+52 81 0000 0001",
+        created_at: hace(30),
+        ...ficha,
+      },
+    ],
+    appointments: [
+      {
+        key: "cita-1", patient_key: "ejemplo-1", consultation_type: "Consulta A general",
+        starts_at: hace(10), ends_at: new Date(Date.parse(hace(10)) + 1_800_000).toISOString(),
+        status: "completed", modality: "in_person", channel: "phone",
+      },
+    ],
+    transactions: [
+      { key: "cobro-1", appointment_key: "cita-1", amount: 90000, status: "paid", method: "card", created_at: hace(10), settled_at: hace(10) },
+    ],
+    invoices: [
+      {
+        key: "factura-1", transaction_key: "cobro-1", folio: "A-1001", uuid: "0123ABCD-0123-4567-89AB-0123456789AB",
+        issued_at: hace(9), receiver_rfc: "DEMO880214XX1", receiver_name: "LUCÍA EJEMPLO FICTICIO",
+        receiver_tax_regime: "605", receiver_postal_code: "64000", receiver_cfdi_use: "D01",
+        receiver_email: "lucia@example.com", subtotal_amount: 90000, isr_withheld: 0,
+      },
+    ],
+  };
+};
+const LOAD_SAMPLE = "select * from public.load_sample_data($1::jsonb)";
 
 const CREATE_PATIENT = "select * from public.create_patient($1, $2, $3::date, $4, $5, $6::uuid[])";
 
@@ -317,7 +343,7 @@ const CASOS: Caso[] = [
     bitacora: [["consent", "create"]],
   },
   {
-    nombre: "load_sample_patients (fichas de ejemplo)",
+    nombre: "load_sample_data (juego de ejemplo)",
     rol: "authenticated",
     origen: "app",
     otro: "public_booking",
@@ -325,12 +351,17 @@ const CASOS: Caso[] = [
       await s.query("delete from public.patients where doctor_id = $1", [A.doctor]);
     },
     llamar: async (s, entre) => {
-      const r = await s.try("select * from public.load_sample_patients($1::jsonb)", [JSON.stringify(fichaEjemplo())]);
+      const r = await s.try(LOAD_SAMPLE, [JSON.stringify(juegoEjemplo())]);
       if (!r.ok) throw new Error(r.message);
-      expect(r.res.rows).toHaveLength(1);
+      expect(r.res.rows).toEqual([{ patients: 1, appointments: 1, transactions: 1, invoices: 1 }]);
       await entre();
     },
-    bitacora: [["patient", "create"]],
+    bitacora: [
+      ["patient", "create"],
+      ["appointment", "create"],
+      ["transaction", "create"],
+      ["invoice", "create"],
+    ],
   },
 ];
 
@@ -364,10 +395,10 @@ describe.skipIf(!dbAvailable())("R1 · ninguna función fija medicos.* en su cab
       const filas = await s.rows<{ proname: string; cfg: string[] }>(
         `select proname, proconfig as cfg from pg_proc
          where pronamespace = 'public'::regnamespace
-           and proname in ('book_appointment', 'cancel_booking', 'create_patient', 'privacy_consent_revoke', 'load_sample_patients')
+           and proname in ('book_appointment', 'cancel_booking', 'create_patient', 'privacy_consent_revoke', 'load_sample_data')
          order by proname`,
       );
-      expect(filas.map((f) => f.proname)).toEqual(["book_appointment", "cancel_booking", "create_patient", "load_sample_patients", "privacy_consent_revoke"]);
+      expect(filas.map((f) => f.proname)).toEqual(["book_appointment", "cancel_booking", "create_patient", "load_sample_data", "privacy_consent_revoke"]);
       for (const f of filas) expect(f.cfg, f.proname).toEqual(['search_path=""']);
     }));
 
@@ -466,22 +497,22 @@ const ERRORES: CasoError[] = [
     error: /patient_not_found/,
   },
   {
-    nombre: "load_sample_patients → sample_not_empty (fuera del bloque interno)",
+    nombre: "load_sample_data → sample_not_empty (fuera del bloque interno)",
     rol: "authenticated",
     otro: "public_booking",
-    sql: "select * from public.load_sample_patients($1::jsonb)",
-    params: () => [JSON.stringify(fichaEjemplo())],
+    sql: LOAD_SAMPLE,
+    params: () => [JSON.stringify(juegoEjemplo())],
     error: /sample_not_empty/,
   },
   {
-    nombre: "load_sample_patients → invalid_sample (relanzado por el bloque interno)",
+    nombre: "load_sample_data → invalid_sample (relanzado por el bloque interno)",
     rol: "authenticated",
     otro: "public_booking",
     prepare: async (s) => {
       await s.query("delete from public.patients where doctor_id = $1", [A.doctor]);
     },
-    sql: "select * from public.load_sample_patients($1::jsonb)",
-    params: () => [JSON.stringify([{ ...fichaEjemplo()[0], phone: "+52 81 5555 0101" }])],
+    sql: LOAD_SAMPLE,
+    params: () => [JSON.stringify(juegoEjemplo({ phone: "+52 81 5555 0101" }))],
     error: /invalid_sample/,
   },
 ];

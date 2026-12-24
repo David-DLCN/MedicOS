@@ -86,8 +86,13 @@ Plan en [`equipo/entregas/T-032-arquitecto.md`](equipo/entregas/T-032-arquitecto
   médico de la sesión, así que la búsqueda de duplicados y el alta quedan en su consultorio.
 - **Quién escribe en `patients` (T-034):** `authenticated` y `anon` no tienen `insert` directo. Las altas
   son solo tres funciones: `book_appointment` (reserva), `create_patient` (alta manual) y
-  `load_sample_patients` (ejemplos: ids generados por la base, solo datos ficticios, solo con el consultorio
-  vacío). El `update` está limitado a nombre, apellido, nacimiento, correo y celular.
+  `load_sample_data` (ejemplos, T-036: fichas, citas, cobros y facturas en una sola transacción; ids generados
+  por la base, solo datos ficticios, solo con el consultorio vacío). El `update` está limitado a nombre,
+  apellido, nacimiento, correo y celular.
+- **Citas, cobros y facturas (T-036):** sin `insert` directo; se crean solo por funciones `security definer`
+  (reserva y carga de ejemplos). `update` por columna (citas: tipo, horario, estado, modalidad, recordatorios
+  y cancelación; cobros: monto, estado, método y liquidación; facturas: ninguna). `anon` no tiene privilegios
+  en las tablas clínicas.
 - **Validación:** `parsePersonFields` (`src/lib/domain/booking-input.ts`) es el núcleo común con la reserva.
   En SQL, `person_input_error` y `person_name_normalize` repiten las mismas reglas (dos copias hasta T-030,
   atadas por un juego de casos compartido).

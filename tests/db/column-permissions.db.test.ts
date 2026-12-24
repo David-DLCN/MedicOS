@@ -273,3 +273,158 @@ describe.skipIf(!dbAvailable())("Columnas editables de patients (T-034)", () => 
       expect(rows.map((r) => r.col)).toEqual(expect.arrayContaining(["id", "doctor_id", "created_at"]));
     }));
 });
+
+// T-036: citas, cobros y facturas con el mismo criterio. Sin insert directo; en update solo las
+// columnas que la app podrá editar. Ids, médico, paciente, referencias, tokens de los enlaces
+// públicos y fechas de alta nunca cambian desde la API; una factura emitida no se edita.
+const A_APPT = "a0000000-0000-4000-8000-000000000005";
+const A_TX = "a0000000-0000-4000-8000-000000000006";
+const A_INVOICE = "a0000000-0000-4000-8000-000000000007";
+const EDITABLE_RECORD_COLUMNS: Record<string, string[]> = {
+  appointments: [
+    "cancelled_at", "consultation_type_id", "ends_at", "modality", "reminder_confirmed_at", "reminder_sent_at", "starts_at", "status",
+  ],
+  transactions: ["amount", "method", "settled_at", "status"],
+  invoices: [],
+};
+const editableRecordValues: [string, string, string, unknown][] = [
+  ["appointments", A_APPT, "consultation_type_id", "a0000000-0000-4000-8000-000000000103"],
+  ["appointments", A_APPT, "starts_at", "2026-01-12T15:30:00Z"],
+  ["appointments", A_APPT, "ends_at", "2026-01-12T16:45:00Z"],
+  ["appointments", A_APPT, "status", "no_show"],
+  ["appointments", A_APPT, "modality", "video"],
+  ["appointments", A_APPT, "reminder_sent_at", "2026-01-11T16:00:00Z"],
+  ["appointments", A_APPT, "reminder_confirmed_at", "2026-01-11T17:00:00Z"],
+  ["appointments", A_APPT, "cancelled_at", "2026-01-11T18:00:00Z"],
+  ["transactions", A_TX, "amount", 95000],
+  ["transactions", A_TX, "status", "refunded"],
+  ["transactions", A_TX, "method", "cash"],
+  ["transactions", A_TX, "settled_at", "2026-01-13T16:00:00Z"],
+];
+const protectedRecordValues: [string, string, string, unknown][] = [
+  ["appointments", A_APPT, "id", "a0000000-0000-4000-8000-000000000999"],
+  ["appointments", A_APPT, "doctor_id", "a0000000-0000-4000-8000-000000000002"],
+  ["appointments", A_APPT, "patient_id", "a0000000-0000-4000-8000-000000000104"],
+  ["appointments", A_APPT, "channel", "walk_in"],
+  ["appointments", A_APPT, "external_booking_id", "DOC-1234567"],
+  ["appointments", A_APPT, "booking_token", "a0000000-0000-4000-8000-0000000009f5"],
+  ["appointments", A_APPT, "created_at", "2026-01-01T00:00:00Z"],
+  ["transactions", A_TX, "id", "a0000000-0000-4000-8000-000000000999"],
+  ["transactions", A_TX, "doctor_id", "a0000000-0000-4000-8000-000000000002"],
+  ["transactions", A_TX, "appointment_id", "a0000000-0000-4000-8000-000000000105"],
+  ["transactions", A_TX, "patient_id", "a0000000-0000-4000-8000-000000000104"],
+  ["transactions", A_TX, "currency", "USD"],
+  ["transactions", A_TX, "created_at", "2026-01-01T00:00:00Z"],
+  ["transactions", A_TX, "invoice_token", "a0000000-0000-4000-8000-0000000009e6"],
+  ["invoices", A_INVOICE, "id", "a0000000-0000-4000-8000-000000000999"],
+  ["invoices", A_INVOICE, "doctor_id", "a0000000-0000-4000-8000-000000000002"],
+  ["invoices", A_INVOICE, "transaction_id", "a0000000-0000-4000-8000-000000000106"],
+  ["invoices", A_INVOICE, "patient_id", "a0000000-0000-4000-8000-000000000104"],
+  ["invoices", A_INVOICE, "folio", "A-9999"],
+  ["invoices", A_INVOICE, "uuid", "uuid-otro"],
+  ["invoices", A_INVOICE, "receiver_rfc", "XEXX010101000"],
+  ["invoices", A_INVOICE, "subtotal_amount", 1],
+  ["invoices", A_INVOICE, "issued_at", "2026-01-01T00:00:00Z"],
+];
+
+describe.skipIf(!dbAvailable())("Columnas editables de citas, cobros y facturas (T-036)", () => {
+  it.each(editableRecordValues)("el médico puede actualizar %s de su registro (%s) · %s", (table, id, col, value) =>
+    asA(async (s) => {
+      const r = await s.query(`update public.${table} set ${col} = $1 where id = $2`, [value, id]);
+      expect(r.rowCount).toBe(1);
+    }));
+
+  it.each(protectedRecordValues)("el médico no puede cambiar %s (%s) · %s", (table, id, col, value) =>
+    asA(async (s) => {
+      expect(await errorOf(s, `update public.${table} set ${col} = $1 where id = $2`, [value, id])).toMatch(/permission denied/);
+    }));
+
+  it.each(["appointments", "transactions", "invoices"])("anon no puede actualizar ninguna columna de %s", (table) =>
+    asAnon(async (s) => {
+      expect(await errorOf(s, `update public.${table} set id = id`)).toMatch(/permission denied/);
+    }));
+
+  it.each(Object.entries(EDITABLE_RECORD_COLUMNS))(
+    "en el catálogo, authenticated solo tiene UPDATE en las columnas editables de %s y anon en ninguna",
+    (table, editable) =>
+      asOwner(async (s) => {
+        const rows = await s.rows<{ col: string; auth: boolean; anon: boolean }>(
+          `select a.attname as col,
+                  has_column_privilege('authenticated', $1::regclass, a.attname, 'UPDATE') as auth,
+                  has_column_privilege('anon', $1::regclass, a.attname, 'UPDATE') as anon
+           from pg_attribute a
+           where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped
+           order by a.attname`,
+          [`public.${table}`],
+        );
+        expect(rows.filter((r) => r.auth).map((r) => r.col)).toEqual(editable);
+        expect(rows.some((r) => r.anon)).toBe(false);
+      }),
+  );
+
+  it("ni anon ni authenticated tienen INSERT en citas, cobros y facturas", () =>
+    asOwner(async (s) => {
+      const rows = await s.rows<{ t: string; rol: string; ok: boolean }>(
+        `select t, r as rol, has_table_privilege(r, 'public.' || t, 'INSERT') as ok
+         from unnest(array['appointments', 'transactions', 'invoices']) as t, unnest(array['anon', 'authenticated']) as r`,
+      );
+      expect(rows.filter((r) => r.ok)).toEqual([]);
+    }));
+
+  it.each(["appointments", "transactions", "invoices"])("%s: políticas de select, update y delete para authenticated, ninguna de insert ni 'for all'", (table) =>
+    asOwner(async (s) => {
+      const rows = await s.rows<{ cmd: string; roles: string[] }>(
+        "select cmd, roles::text[] as roles from pg_policies where schemaname = 'public' and tablename = $1 order by cmd",
+        [table],
+      );
+      expect(rows.map((r) => r.cmd)).toEqual(["DELETE", "SELECT", "UPDATE"]);
+      expect(rows.every((r) => r.roles.length === 1 && r.roles[0] === "authenticated")).toBe(true);
+    }));
+
+  it("el médico sigue leyendo y borrando sus registros, y no los de otro", () =>
+    asA(async (s) => {
+      expect(await s.rows("select id from public.appointments")).toHaveLength(2);
+      expect((await s.query("delete from public.invoices where id = $1", [A_INVOICE])).rowCount).toBe(1);
+      expect((await s.query("delete from public.transactions where id = $1", [A_TX])).rowCount).toBe(1);
+      expect((await s.query("delete from public.appointments where id = $1", [A_APPT])).rowCount).toBe(1);
+      expect((await s.query("delete from public.appointments where id = $1", ["b0000000-0000-4000-8000-000000000005"])).rowCount).toBe(0);
+    }));
+});
+
+// T-036 (seguridad M1): privilegios de tabla esperados por rol en las cuatro tablas con datos de
+// pacientes. Solo lo que usan las políticas; los visitantes no tienen ninguno.
+describe.skipIf(!dbAvailable())("Privilegios de tabla de fichas, citas, cobros y facturas (T-036)", () => {
+  const TABLAS = ["patients", "appointments", "transactions", "invoices"];
+  const PRIVS = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
+
+  it.each(TABLAS)("%s: anon ninguno; authenticated solo select y delete (update solo por columna)", (table) =>
+    asOwner(async (s) => {
+      const rows = await s.rows<{ rol: string; priv: string; ok: boolean }>(
+        `select r as rol, p as priv, has_table_privilege(r, $1::regclass, p) as ok
+         from unnest(array['anon', 'authenticated']) as r, unnest($2::text[]) as p`,
+        [`public.${table}`, PRIVS],
+      );
+      const de = (rol: string) => rows.filter((r) => r.rol === rol && r.ok).map((r) => r.priv).sort();
+      expect(de("anon")).toEqual([]);
+      expect(de("authenticated")).toEqual(["DELETE", "SELECT"]);
+      // PUBLIC tampoco conserva nada directo.
+      const [{ acl }] = await s.rows<{ acl: string[] | null }>("select relacl::text[] as acl from pg_class where oid = $1::regclass", [`public.${table}`]);
+      expect((acl ?? []).filter((e) => e.startsWith("="))).toEqual([]);
+    }));
+
+  it("toda función que anon puede ejecutar y toca esas tablas es security definer", () =>
+    asOwner(async (s) => {
+      const rows = await s.rows<{ fn: string; definer: boolean }>(
+        `select p.oid::regprocedure::text as fn, p.prosecdef as definer
+         from pg_proc p
+         where p.pronamespace = 'public'::regnamespace
+           and has_function_privilege('anon', p.oid, 'execute')
+           and p.prosrc ~ 'public\\.(patients|appointments|transactions|invoices)\\M'`,
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.filter((r) => !r.definer).map((r) => r.fn)).toEqual([]);
+      expect(rows.map((r) => r.fn.split("(")[0])).toEqual(
+        expect.arrayContaining(["book_appointment", "cancel_booking", "booking_view", "self_invoice_context"]),
+      );
+    }));
+});

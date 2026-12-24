@@ -106,21 +106,27 @@ const insertarCitaA = (s: Session, id: string) =>
   );
 
 describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
-  it("alta, edición y borrado de una cita propia dejan 3 líneas con origen app, usuario y solo nombres de columna", () =>
-    escenario(actorA, async ({ s, leer }) => {
-      const id = "a0000000-0000-4000-8000-000000000205";
-      await insertarCitaA(s, id);
-      await s.query("update public.appointments set status = 'cancelled' where id = $1", [id]);
-      await s.query("delete from public.appointments where id = $1", [id]);
-      const lineas = await leer("entity_id = $2", [id]);
-      expect(lineas.map((l) => [l.action, l.entity, l.origin])).toEqual([
-        ["create", "appointment", "app"],
-        ["update", "appointment", "app"],
-        ["delete", "appointment", "app"],
-      ]);
-      expect(lineas.every((l) => l.actor_user_id === A.user && l.doctor_id === A.doctor && l.patient_id === A_PATIENT)).toBe(true);
-      expect(lineas.map((l) => l.changed_fields)).toEqual([null, ["status"], null]);
-    }));
+  // Desde T-036 la app no inserta citas (solo funciones definer; la carga de ejemplos deja sus
+  // líneas 'create' con origen app en sample-data.db.test.ts): la cita se crea como dueño.
+  it("edición y borrado de una cita propia dejan 2 líneas con origen app, usuario y solo nombres de columna", () =>
+    escenario(
+      actorA,
+      async ({ s, leer }) => {
+        const id = "a0000000-0000-4000-8000-000000000205";
+        await s.query("update public.appointments set status = 'cancelled' where id = $1", [id]);
+        await s.query("delete from public.appointments where id = $1", [id]);
+        const lineas = await leer("entity_id = $2", [id]);
+        expect(lineas.map((l) => [l.action, l.entity, l.origin])).toEqual([
+          ["update", "appointment", "app"],
+          ["delete", "appointment", "app"],
+        ]);
+        expect(lineas.every((l) => l.actor_user_id === A.user && l.doctor_id === A.doctor && l.patient_id === A_PATIENT)).toBe(true);
+        expect(lineas.map((l) => l.changed_fields)).toEqual([["status"], null]);
+      },
+      async (s) => {
+        await insertarCitaA(s, "a0000000-0000-4000-8000-000000000205");
+      },
+    ));
 
   it("un update que no cambia nada no deja línea", () =>
     escenario(actorA, async ({ s, leer }) => {
@@ -133,7 +139,6 @@ describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
     ["patients", "patient", A_PATIENT, "first_name", "'ValorSecretoXyz'", A_PATIENT],
     ["appointments", "appointment", A_APPT, "status", "'cancelled'", A_PATIENT],
     ["transactions", "transaction", A_TX_PAID, "method", "'cash'", A_PATIENT],
-    ["invoices", "invoice", A_INVOICE, "receiver_name", "'ValorSecretoXyz'", A_PATIENT],
   ])("editar %s deja una línea con el nombre de la columna y sin el valor", (tabla, entidad, id, columna, valor, paciente) =>
     escenario(actorA, async ({ s, leer }) => {
       await s.query(`update public.${tabla} set ${columna} = ${valor} where id = $1`, [id]);
@@ -147,6 +152,23 @@ describe.skipIf(!dbAvailable())("Bitácora: cambios (triggers)", () => {
         origin: "app",
         actor_user_id: A.user,
         changed_fields: [columna],
+      });
+      expect(JSON.stringify(lineas)).not.toContain("ValorSecretoXyz");
+    }));
+
+  // Las facturas no tienen columnas editables para la app (T-036): el cambio se hace como dueño.
+  it("editar una factura deja una línea con el nombre de la columna y sin el valor", () =>
+    escenario(owner, async ({ s, leer }) => {
+      await s.query("update public.invoices set receiver_name = 'ValorSecretoXyz' where id = $1", [A_INVOICE]);
+      const lineas = await leer();
+      expect(lineas).toHaveLength(1);
+      expect(lineas[0]).toMatchObject({
+        action: "update",
+        entity: "invoice",
+        entity_id: A_INVOICE,
+        patient_id: A_PATIENT,
+        origin: "system",
+        changed_fields: ["receiver_name"],
       });
       expect(JSON.stringify(lineas)).not.toContain("ValorSecretoXyz");
     }));
